@@ -1,90 +1,84 @@
-# Just Volleyball — Roguelike Mod Design (v0.1 Draft)
+# Just Volleyball — Roguelike Mod Design (v0.2 · 3v3 Tournament)
 
-Design only — no mod code yet. Every mechanic below is scoped to what a Godot `override.cfg` autoload + runtime scene-tree hook can control without decrypting `volleyball.pck`.
+Design only — no mod code yet. Inspired by **_Hangtime!_** (physics-driven rally escalation, explosive spikes, contextual timing windows) and **_The Binding of Isaac_** (build-defining item categories, multiplicative stacking, homing/control effects, defense-to-offense conversions, and companion scaling).
 
-## 1. Core Run Loop
+## 1. Core Run Loop (3v3 Tournament)
 
-A single run is a **5-match tournament ladder** (about 15–20 minutes):
+A run is a **5-round 3v3 bracket** (~15–20 minutes):
 
-1. **Start Run** — Choose a starting **Archetype** (one passive stat skew + one starter perk).
-2. **Play Set** — Short set (**First to 7**, win by 2) against an enemy team with a rising AI tier and a visible **Enemy Trait**.
-3. **Win** → **Draft Screen** (overlay via `CanvasLayer`): pick **1 of 3 Perks**, or take a **Risk** (cursed perk / harder next trait for Rare odds).
-4. **Lose** → Lose **1 Heart** (start with **3 Hearts**). Retry the same floor or forfeit the run.
-5. **Floor 5 (Boss Set)** — First to 11 against Max AI + 2 stacked Enemy Traits. Winning completes the run and records the build to `user://roguelike_save.json`.
+1. **Draft Your Captain** — Pick 1 of 4 starting archetypes (sets your skew + 1 signature passive).
+2. **Round 1–4 (3v3 Sets)** — First to **7** (win by 2) against a 3v3 squad with escalating AI tier and visible **Opponent Modifiers**.
+3. **Win** → **Pick 1 of 3 Items** (drawn from *Ball Overhauls*, *Trajectory/Control*, *Rally Chain*, *Conversion*, or *Squad Scaling* pools). Optional **Devil Deal** floor reward: trade 1 Heart for a guaranteed S-tier/Cursed overhaul.
+4. **Lose** → Lose **1 Heart** (start with **3 Hearts**). Retry the round or end the run.
+5. **Round 5 (Boss Final)** — First to **11** vs Max AI squad with 2 stacked modifiers. Beat it to record the winning build to `user://roguelike_save.json`.
 
-## 2. Starting Archetypes
+## 2. Isaac-Style Item Categories (Build-Defining, Not Just "+10%")
 
-| Archetype | Stat Skew | Starter Perk | Playstyle |
+Instead of flat stat filler, items change **how the ball, court, and your 2 CPU teammates behave**:
+
+### A. Ball Overhauls (*Tear Replacements*)
+Transform how your hits travel and feel:
+- **Meteor Spike** *(V1)*: Spikes gain extra downward velocity + steep drop angle (harder to dig, tight net clearance).
+- **Knuckleball** *(V2)*: Serves and free balls apply subtle mid-air lateral wobble that disrupts opponent receive positioning.
+- **Moonshot** *(V2)*: High-arc sets hang longer in the air, giving your whole 3v3 team extra approach time and +15% jump window on the swing.
+- **Rubber Ball** *(V2)*: Ball bounces sharply off blocks and the floor; successful blocks keep more horizontal speed toward the open court.
+- **Brimstone Serve** *(Devil Deal / V2)*: Charged jump serves fire a flat, blistering line drive with huge speed multiplier — costs a wider out-of-bounds risk if mistimed.
+
+### B. Homing & Control (*Spoon Bender / Tractor Beam*)
+Make chaotic rallies controllable and reward precision:
+- **Magnet Hands** *(V1)*: Expanded receive/dig forgiveness window and cleaner pop-up height toward the setter zone.
+- **Guided Set** *(V1)*: Teammate sets track closer to your jump apex so you can chain fast tempos.
+- **Sniper Line** *(V2)*: Spikes curve slightly toward the farthest open corner away from the nearest defender (homing-style aim assist).
+- **Bullet Time** *(V2)*: Brief slight slow-mo (`Engine.time_scale` dip) right as the ball enters your spike/block hit window.
+
+### C. Rally Chain & Multipliers (*Cricket's Head / Momentum*)
+Reward keeping rallies alive like *Hangtime!*:
+- **Hot Hand** *(V1)*: Each consecutive clean touch by your 3v3 side multiplies the next spike's power (`×1.08` → `×1.16` → `×1.25`).
+- **Rally Fever** *(V1)*: After 6+ net crossings in a single rally, your whole team enters *Fever* (+20% jump & speed until the point ends).
+- **Ace Snowball** *(V1)*: Scoring an ace/kill adds +1 stack of Power (`×1.05`, capped) for the rest of the set.
+- **First Blood** *(V1)*: First spike of every rally gets a `×1.25` multiplier.
+
+### D. Defensive-to-Offensive Conversions (*Pyromaniac / Lusty Blood*)
+Turn danger and saves into weapons:
+- **Counter-Punch** *(V1)*: Every successful dive/dig charges the *next* attack on your side with +30% spike power.
+- **Mirror Wall** *(V2)*: Clean blocks reflect 110% of the incoming spike speed straight back down.
+- **Second Wind** *(V1)*: Dropping a point grants your team +15% jump & move speed on the *next* rally (stacks once).
+- **Safety Net** *(V1)*: Once per set, negate an opponent's set/match point and replay the rally.
+
+### E. Squad / Companion Scaling (*BFFs! / Hive Mind*)
+Built specifically for **3v3** with 2 CPU teammates:
+- **BFFs!** *(V1)*: Both CPU teammates get +20% jump, speed, and spike power (bigger impact than buffing just yourself).
+- **Libero Link** *(V1)*: Whenever a teammate gets the first touch (pass), your jump height boosts +18% for that rally.
+- **Triple Threat** *(V1)*: Your team's AI teammates play one difficulty tier smarter and read opponent tips faster.
+- **Pack Tactics** *(V2)*: Two blockers jump together with wider effective coverage when the opponent swings from the front row.
+
+### F. Cursed / Devil Deal (*Glass Cannon / High-Risk*)
+- **No Mercy** *(Cursed)*: `×1.40` team spike power, but unforced errors (out/net) give the opponent **+1 bonus point**.
+- **Heavy Gravity** *(Cursed)*: +25% ball gravity for *both* sides; win the round to gain **2 item picks** instead of 1.
+- **Tiny Heart** *(Devil Deal)*: Trade 1 max Heart immediately for a guaranteed Rare/Overhaul item + `×1.20` base jump.
+
+## 3. Example Synergies (Why It Feels Like Isaac)
+
+| Combo | Effect |
+|---|---|
+| **Moonshot + First Blood + Meteor Spike** | Floaty, unmissable sets → huge apex swing → blistering steep finisher |
+| **Counter-Punch + Magnet Hands + Rally Fever** | Unkillable 3v3 defense that charges monstrous counter-spikes in long rallies |
+| **BFFs! + Triple Threat + Libero Link** | Your 2 CPU teammates become monsters who tee you up with buffed jumps every rally |
+| **Brimstone Serve + Sniper Line** | Blistering jump serves that bend away from the receiving libero |
+| **Heavy Gravity + Rubber Ball** | Chaotic hyper-fast pinball rallies where blocks turn into instant kills |
+
+## 4. Ladder Scaling (3v3 Bracket)
+
+| Round | Opponent | Set Target | Enemy Modifiers |
 |---|---|---|---|
-| **Ace** | +10% Spike, -5% Speed | *Heavy Arm* — First spike each rally gets +15% power | Big finishers |
-| **Libero** | +15% Speed, -5% Jump | *Second Wind* — Faster recovery / easier digs | Outlast rallies |
-| **Setter** | +10% Jump, +5% Set Accuracy | *Tempo Call* — Bonus power on quick/2nd-touch attacks | Team synergy |
-| **Glass Cannon** | +20% Spike, -1 Heart | *All-In* — Start with 1 bonus Rare perk | High-risk speedrun |
+| 1 | Rookies | First to 7 | None |
+| 2 | Club Squad | First to 7 | 1 random modifier (e.g., *Tall Frontline*, *Rocket Servers*) |
+| 3 | Varsity | First to 7 | 1 Elite modifier (e.g., *Scrappy Digs*, *Sprint Squad*) |
+| 4 | Semifinals | First to 7 | 1–2 modifiers + optional *Devil Deal* reward |
+| 5 (Boss) | Champions | First to 11 | 2 Boss modifiers (e.g., *Tall Frontline* + *Rocket Servers*) |
 
-## 3. Ladder Scaling (Floors 1–5)
+## 5. V1 Implementation Scope (Hook-First)
 
-| Floor | Set Target | Enemy AI Tier | Enemy Trait Count | Draft Rarity Odds |
-|---|---|---|---|---|
-| 1 | First to 7 | Easy / Rookie | 0 | 80% Common / 20% Uncommon |
-| 2 | First to 7 | Normal | 1 | 60% / 35% / 5% Rare |
-| 3 | First to 7 | Hard | 1 (Elite) | 45% / 40% / 15% |
-| 4 | First to 7 | Very Hard | 1–2 | 30% / 45% / 25% |
-| 5 (Boss) | First to 11 | Max | 2 (Boss pair) | Run completion / Trophy |
-
-*(Floor scores can be tuned after we verify whether match score limits are directly editable in the live scene tree.)*
-
-## 4. Perk Pool (Initial 16)
-
-### Offense (*Cannon*)
-- **Heavy Arm** (Common): +12% spike power.
-- **Topspin** (Common): +10% serve power.
-- **Low Ceiling** (Uncommon): Spikes travel faster with steeper drop angle (if velocity hook is exposed).
-- **Ace Hunter** (Uncommon): Scoring on a serve gives +20% power for the next rally.
-- **Overdrive** (Rare): Every 3rd point won grants a temporary +35% spike power burst.
-
-### Defense (*Wall*)
-- **Spring Shoes** (Common): +10% jump height.
-- **Quick Feet** (Common): +12% movement speed.
-- **Iron Forearms** (Uncommon): Larger / more forgiving dig timing or reduced knockback.
-- **Brick Wall** (Uncommon): Successful blocks bounce back harder toward the opponent's court.
-- **Safety Net** (Rare): Once per set, ignore the first point the opponent would win on match point.
-
-### Economy & Tempo (*Floor General*)
-- **Momentum** (Common): +4% all team stats per consecutive point scored (resets on opponent point).
-- **Team Spirit** (Uncommon): +6% stats to all CPU teammates on your side.
-- **Scouting Report** (Uncommon): Shows the enemy's next trait/AI modifier earlier and grants +1 draft reroll per floor.
-- **Clutch Gene** (Rare): +20% jump and spike when trailing in score.
-
-### Cursed / Risk-Reward
-- **No Mistakes** (Cursed / Rare): +35% spike & jump, but every unforced error (out/net) gives the opponent +1 bonus point.
-- **Heavy Ball** (Cursed / Uncommon): Gravity/ball speed increased by 20% for *both* sides; win the floor to gain an extra perk pick.
-
-## 5. Enemy Traits (Modifiers)
-
-- **Tall Frontline**: Enemy +12% block/jump height.
-- **Rocket Servers**: Enemy +20% serve speed.
-- **Scrappy Digs**: Enemy AI reaction/defense tier bumped up by 1.
-- **Sprint Squad**: Enemy +15% move speed.
-- **Double Touch? No Mercy**: Enemy starts every set up 1–0.
-- **Sudden Death** (Boss option): First to 5, no win-by-2.
-
-## 6. Meta-Progression (Keep It Light)
-
-Saved in `user://roguelike_save.json`:
-- Highest floor reached, fastest win, win streak.
-- Unlock new archetypes or perks by hitting simple milestones (e.g., beat Floor 3 once, win a set 7–0, win with *Glass Cannon*).
-
-## 7. V1 Prototype Scope vs Later
-
-- **V1 (Prove the hooks):**
-  1. `override.cfg` autoload + runtime scene inspector (confirm node paths for players, bots, score, set end, and stats).
-  2. Flat 3-floor run, 3 Hearts, 6 Common/Uncommon stat perks (jump, speed, spike, serve, teammate buff, clutch).
-  3. Basic `CanvasLayer` draft card screen between sets + JSON save.
-- **V2 (Full roguelike feel):**
-  - Archetypes, Boss floor, Enemy Traits, Cursed perks, rerolls, unlocks, audio/visual juice.
-
-## 8. Open Questions Before Coding
-
-1. **Game mode:** 6v6 solo (with CPU teammates, like VolleyTactics) or 2v2/3v3?
-2. **Draft style:** Simple stat perks first (fastest to verify), or include ball-physics/cursed modifiers from day one?
-3. **Set length:** Short sets (First to 7) or standard matches?
+1. Build the `override.cfg` autoload + **runtime scene inspector** (confirm live node paths in Godot 4.7.1 for 3v3 players, bots, ball, velocity, score, and set-end).
+2. Implement **V1 subset** first (no custom shaders needed): 3-round 3v3 ladder, 3 Hearts, simple `CanvasLayer` item draft overlay, and 8 V1-tagged items across the Isaac categories (*Meteor Spike*, *Magnet Hands*, *Hot Hand*, *Rally Fever*, *Counter-Punch*, *Second Wind*, *BFFs!*, *Libero Link*).
+3. Add **V2 physics/curve items** (*Knuckleball*, *Sniper Line*, *Brimstone Serve*, *Bullet Time*, *Mirror Wall*) once we verify the ball velocity/physics hooks in the live tree.
