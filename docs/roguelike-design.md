@@ -1,4 +1,4 @@
-# Just Volleyball — Roguelike Mod Design (v0.5 · 3v3 Tournament + PvP Draft)
+# Just Volleyball — Roguelike Mod Design (v0.6 · 3v3 Tournament + PvP Draft)
 
 Design only — no mod code yet. Inspired by **_Hangtime!_** (physics-driven rally escalation, explosive spikes, contextual timing windows) and **_The Binding of Isaac_** (build-defining item categories, multiplicative stacking, homing/control effects, defense-to-offense conversions, and companion scaling).
 
@@ -129,10 +129,23 @@ Instead of gacha spins, **Styles** are your baseline **8-stat template** (**Bloc
 | Secret / Evo | **Timeskip Ace** | All-high offense/jump skew | Evolved form unlocked mid-run (Round 3+) or via Boss win; amplifies *Active Ability* charge rate |
 | Secret / Evo | **Phantom Setter** | All-high Set/Speed/Jump | Evolved setter that grants bonus power on minus-tempo quick attacks |
 
+### Mid-Run Style Transformations (*Isaac* Guppy-Style Sets)
+Every passive item and active ability carries **1–2 Synergy Tags** (`#Spike`, `#Jump`, `#Block`, `#Set`, `#Defense`, `#Serve`, `#Squad`). Collecting **3 items/abilities with the same tag** in a run automatically triggers a **Style Transformation** mid-run — granting that Style's stat skew, passive, and a banner callout (even if you started as *All-Rounder*!):
+
+| Required Tag (×3) | Unlocked Style (Mid-Run) | Bonus Transformation Effect |
+|---|---|---|
+| `#Jump` + `#Spike` (3 total) | **Sky King** | Higher hit ceiling + air-control passive |
+| `#Block` (×3) | **Iron Pillar** | Wider effective block zone + slam knockback |
+| `#Set` (×3) | **Conductor** | Faster teammate approaches + cleaner apex sets |
+| `#Defense` (×3) | **Guardian** | Faster dive recovery + larger receive window |
+| `#Serve` (×3) | **Server Specialist** | Flatter jump-serve arc + bigger velocity window |
+| `#Squad` (×3) | **Triple Threat** *(3v3 Evo)* | Both CPU teammates mirror your Style's peak stat boost |
+| *Evolved Style + 3 matching tags* | **Timeskip Ace** / **Phantom Setter** | Secret/Evo transformation: amplified *Active Ability* charge rate & power |
+
 ### How Styles Fit Both Modes
-- **3v3 Tournament:** Pick a **Style** at Run Start (your 2 CPU teammates also get complementary styles, e.g., Ace + Setter + Guardian). After **Round 3**, get a chance to **Evolve** your Style (e.g., *Rookie Ace → Timeskip Ace*).
-- **PvP (*ROUNDS*):** Both teams pick a **Style** before Round 1 (equal tier budget so it's fair); cards stack on top of your Style's stat skew.
-- **Meta-Progression:** Unlock higher-tier / Evo Styles in `user://roguelike_save.json` by clearing milestones (no Yen gacha needed).
+- **3v3 Tournament:** Pick a starter **Style** at Run Start (or start *All-Rounder* and chase a mid-run Transformation). Your 2 CPU teammates also get complementary styles. After **Round 3** (or by hitting 3 matching tags), you can **Transform / Evolve**.
+- **PvP (*ROUNDS*):** Both teams start equal (e.g., *All-Rounder* or matched starter Styles); stacking 3 synergistic cards between rounds triggers the **Transformation** live as a comeback/power spike!
+- **Meta-Progression:** Unlock higher-tier starter Styles in `user://roguelike_save.json` by triggering their Transformation in a run (no Yen gacha needed).
 
 ## 8. V1 Implementation Scope (Hook-First)
 
