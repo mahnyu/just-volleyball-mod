@@ -1,4 +1,4 @@
-# Just Volleyball — Roguelike Mod Design (v0.2 · 3v3 Tournament)
+# Just Volleyball — Roguelike Mod Design (v0.3 · 3v3 Tournament + PvP Draft)
 
 Design only — no mod code yet. Inspired by **_Hangtime!_** (physics-driven rally escalation, explosive spikes, contextual timing windows) and **_The Binding of Isaac_** (build-defining item categories, multiplicative stacking, homing/control effects, defense-to-offense conversions, and companion scaling).
 
@@ -77,8 +77,25 @@ Built specifically for **3v3** with 2 CPU teammates:
 | 4 | Semifinals | First to 7 | 1–2 modifiers + optional *Devil Deal* reward |
 | 5 (Boss) | Champions | First to 11 | 2 Boss modifiers (e.g., *Tall Frontline* + *Rocket Servers*) |
 
-## 5. V1 Implementation Scope (Hook-First)
+## 5. PvP Mode (*ROUNDS*-Style Draft)
+
+A second mode built on the **exact same item engine**:
+
+- **Format:** Local 3v3 (or 1v1 / 2v2 if supported by the game's local mode) — **First to 5 rounds** (short sets, e.g., First to 5 or 7 points per round).
+- **Catch-up Draft (*ROUNDS* loop):** After every round, the **losing side** picks **1 of 5 cards** (stacked permanently for the rest of the match). The winner gets nothing — so matches naturally escalate and stay close.
+- **Trade-off Cards (*ROUNDS* flavor):** Mix clean upgrades with spicy dual-edged cards, reusing our Cursed/Overhaul pool:
+  - *Brimstone Serve*: Huge serve speed, tighter out-of-bounds margin.
+  - *Heavy Gravity*: Faster, heavier ball for **both** teams.
+  - *Glass Cannon*: `×1.35` spike power, smaller dig/receive forgiveness.
+  - *Moonshot*: Huge set hang-time & jump window, slower horizontal set speed.
+  - *Mirror Wall*: Harder block reflections, slightly slower ground recovery.
+- **Draft Reset:** First team to 5 round wins takes the match; option to **Rematch** (clean slate) or **Overtime Draft** (keep cards, first to 3).
+
+## 6. V1 Implementation Scope (Hook-First)
 
 1. Build the `override.cfg` autoload + **runtime scene inspector** (confirm live node paths in Godot 4.7.1 for 3v3 players, bots, ball, velocity, score, and set-end).
-2. Implement **V1 subset** first (no custom shaders needed): 3-round 3v3 ladder, 3 Hearts, simple `CanvasLayer` item draft overlay, and 8 V1-tagged items across the Isaac categories (*Meteor Spike*, *Magnet Hands*, *Hot Hand*, *Rally Fever*, *Counter-Punch*, *Second Wind*, *BFFs!*, *Libero Link*).
+2. Implement **shared item engine** + **V1 subset** first (no custom shaders needed):
+   - **Tournament mode:** 3-round 3v3 ladder, 3 Hearts, `CanvasLayer` draft overlay.
+   - **PvP (*ROUNDS*) mode:** Loser-picks-1-of-5 between short rounds (same card pool & overlay).
+   - 8 V1-tagged items across the Isaac categories (*Meteor Spike*, *Magnet Hands*, *Hot Hand*, *Rally Fever*, *Counter-Punch*, *Second Wind*, *BFFs!*, *Libero Link*).
 3. Add **V2 physics/curve items** (*Knuckleball*, *Sniper Line*, *Brimstone Serve*, *Bullet Time*, *Mirror Wall*) once we verify the ball velocity/physics hooks in the live tree.
