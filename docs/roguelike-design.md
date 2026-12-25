@@ -1,4 +1,4 @@
-# Just Volleyball — Roguelike Mod Design (v0.4 · 3v3 Tournament + PvP Draft)
+# Just Volleyball — Roguelike Mod Design (v0.5 · 3v3 Tournament + PvP Draft)
 
 Design only — no mod code yet. Inspired by **_Hangtime!_** (physics-driven rally escalation, explosive spikes, contextual timing windows) and **_The Binding of Isaac_** (build-defining item categories, multiplicative stacking, homing/control effects, defense-to-offense conversions, and companion scaling).
 
@@ -113,7 +113,28 @@ In addition to passive Isaac/Hangtime! items, every player gets **1 Active Abili
 
 **Design note:** In V1, we'll build the **charge meter + active trigger** framework using 3 easy-to-hook actives (*Sprint Burst*, *Boom Jump*, *Overdrive*), then add trajectory/rule-bending ones (*Curve Spike*, *Zero-G Set*, *Block Breaker*, *4th Touch*) once live ball & touch-count hooks are confirmed.
 
-## 7. V1 Implementation Scope (Hook-First)
+## 7. Styles System (*Volleyball Legends*–Inspired Loadouts & Evolutions)
+
+Instead of gacha spins, **Styles** are your baseline **8-stat template** (**Block, Bump, Dive, Jump, Serve, Set, Speed, Spike**) — earned/unlocked through runs and draftable as **Evolutions**:
+
+| Tier | Style Concept | Stat Focus (Peak / Weak) | Signature Passive / Evo Twist |
+|---|---|---|---|
+| Starter (Common) | **All-Rounder** | Balanced across all 8 stats | Flexible starter; can evolve into any specialized style mid-run |
+| Common / Rare | **Rookie Ace** | High Spike/Jump, low Set/Bump | +5% power on clean approach swings |
+| Common / Rare | **Guardian** | High Bump/Dive/Speed, low Spike | Faster dive recovery + cleaner first passes |
+| Legendary | **Iron Pillar** | High Block/Jump, low Speed | Wider effective block zone; +10% block knockback |
+| Legendary | **Conductor** | High Set/Speed, low Block | Teammates approach slightly faster on your sets |
+| Godly | **Sky King** | Extreme Jump/Spike, mid Defense | Higher hit ceiling; unlocks *Timeskip* air-control passive |
+| Godly | **Server Specialist** | Extreme Serve/Spike, low Dive | Bigger jump-serve velocity window & flatter arc |
+| Secret / Evo | **Timeskip Ace** | All-high offense/jump skew | Evolved form unlocked mid-run (Round 3+) or via Boss win; amplifies *Active Ability* charge rate |
+| Secret / Evo | **Phantom Setter** | All-high Set/Speed/Jump | Evolved setter that grants bonus power on minus-tempo quick attacks |
+
+### How Styles Fit Both Modes
+- **3v3 Tournament:** Pick a **Style** at Run Start (your 2 CPU teammates also get complementary styles, e.g., Ace + Setter + Guardian). After **Round 3**, get a chance to **Evolve** your Style (e.g., *Rookie Ace → Timeskip Ace*).
+- **PvP (*ROUNDS*):** Both teams pick a **Style** before Round 1 (equal tier budget so it's fair); cards stack on top of your Style's stat skew.
+- **Meta-Progression:** Unlock higher-tier / Evo Styles in `user://roguelike_save.json` by clearing milestones (no Yen gacha needed).
+
+## 8. V1 Implementation Scope (Hook-First)
 
 1. Build the `override.cfg` autoload + **runtime scene inspector** (confirm live node paths in Godot 4.7.1 for 3v3 players, bots, ball, velocity, score, and set-end).
 2. Implement **shared item engine** + **V1 subset** first (no custom shaders needed):
