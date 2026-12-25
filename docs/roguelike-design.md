@@ -1,4 +1,4 @@
-# Just Volleyball — Roguelike Mod Design (v0.3 · 3v3 Tournament + PvP Draft)
+# Just Volleyball — Roguelike Mod Design (v0.4 · 3v3 Tournament + PvP Draft)
 
 Design only — no mod code yet. Inspired by **_Hangtime!_** (physics-driven rally escalation, explosive spikes, contextual timing windows) and **_The Binding of Isaac_** (build-defining item categories, multiplicative stacking, homing/control effects, defense-to-offense conversions, and companion scaling).
 
@@ -91,7 +91,29 @@ A second mode built on the **exact same item engine**:
   - *Mirror Wall*: Harder block reflections, slightly slower ground recovery.
 - **Draft Reset:** First team to 5 round wins takes the match; option to **Rematch** (clean slate) or **Overtime Draft** (keep cards, first to 3).
 
-## 6. V1 Implementation Scope (Hook-First)
+## 6. Charged Active Abilities (*Volleyball Legends*-Inspired)
+
+In addition to passive Isaac/Hangtime! items, every player gets **1 Active Ability slot** (triggered on a dedicated key, e.g., `Q` / `LB`). It **charges via court actions** (touches, digs, sets, blocks, points) and creates huge highlight moments in both 3v3 Tournament and *ROUNDS* PvP:
+
+| Tier | Ability | Effect |
+|---|---|---|
+| Common | **Sprint Burst** | Short high-speed dash to chase down wide/tip balls (*Super Sprint* style) |
+| Common | **Slide Save** | Extended dive range & recovery speed for desperate digs (*Rolling Thunder* style) |
+| Common | **Team Hype** | Small charge boost + temporary speed/timing buff for your 2 CPU teammates |
+| Rare | **Boom Jump** | Massive vertical jump boost for hitting over blocks or reaching high balls |
+| Rare | **Sky Stall** | High looping stall ball that buys your whole squad time to reset (*Moonball* style) |
+| Legendary | **Zero-G Set** | Suspends the set briefly with extra hang-time for fast minus-tempo swings |
+| Legendary | **Steel Wall** | Reinforced block that slams incoming spikes straight down onto the opponent's floor |
+| Godly | **Curve Spike** | Bends your spike sharply horizontally/vertically mid-flight around blockers |
+| Godly | **Air Feint** | Mid-air angle/momentum shift to dodge a static block wall (*Redirection Jump* style) |
+| Godly | **Overdrive** | Short burst boosting all physical stats (spike, jump, serve, block) |
+| Secret | **Block Breaker** | High-velocity spike that punches straight through opponent blocks |
+| Secret | **Magnetic Pull** | Gently pulls an awkward ball into your optimal receive/contact zone |
+| Secret | **4th Touch** | Grants 1 legal extra team touch to rescue a blown rally |
+
+**Design note:** In V1, we'll build the **charge meter + active trigger** framework using 3 easy-to-hook actives (*Sprint Burst*, *Boom Jump*, *Overdrive*), then add trajectory/rule-bending ones (*Curve Spike*, *Zero-G Set*, *Block Breaker*, *4th Touch*) once live ball & touch-count hooks are confirmed.
+
+## 7. V1 Implementation Scope (Hook-First)
 
 1. Build the `override.cfg` autoload + **runtime scene inspector** (confirm live node paths in Godot 4.7.1 for 3v3 players, bots, ball, velocity, score, and set-end).
 2. Implement **shared item engine** + **V1 subset** first (no custom shaders needed):
