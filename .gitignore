@@ -1,0 +1,13 @@
+﻿# Decompiled game files and proprietary assets (never commit)
+decompiled/
+backups/
+tools/
+*.pck
+*.exe
+*.dll
+*.zip
+
+# Godot / OS / editor
+.godot/
+.DS_Store
+Thumbs.db
