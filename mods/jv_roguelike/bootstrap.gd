@@ -11,6 +11,7 @@ const RunStateScript = preload("run_state.gd")
 const DraftOverlayScript = preload("draft_overlay.gd")
 const HookEngineScript = preload("hook_engine.gd")
 const VfxScript = preload("vfx_manager.gd")
+const DebugMenuScript = preload("debug_menu.gd")
 
 var run_state
 var hook_engine: Node
@@ -18,6 +19,7 @@ var overlay: CanvasLayer
 var hud_layer: CanvasLayer
 var status_label: Label
 var vfx: Node
+var debug_menu: CanvasLayer
 var charge_bar: ProgressBar
 var charge_label: Label
 var _charge_fill: StyleBoxFlat
@@ -56,6 +58,7 @@ func _ready() -> void:
 
 	_build_hud()
 	_build_overlay()
+	_build_debug_menu()
 	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
 	_log("Data dir: %s" % OS.get_user_data_dir())
 	_update_hud()
@@ -90,6 +93,10 @@ func _input(event: InputEvent) -> void:
 			dump_scene_tree()
 		KEY_F9:
 			_toggle_draft_preview()
+		KEY_F6, KEY_QUOTELEFT:
+			if debug_menu != null:
+				debug_menu.toggle()
+				get_viewport().set_input_as_handled()
 		KEY_F10:
 			auto_dump = not auto_dump
 			_show_toast("Auto-dump on scene change: %s" % ("ON" if auto_dump else "OFF"))
@@ -169,6 +176,17 @@ func _build_overlay() -> void:
 	add_child(overlay)
 
 
+func _build_debug_menu() -> void:
+	debug_menu = DebugMenuScript.new()
+	debug_menu.name = "JVRLDebugMenu"
+	debug_menu.run_state = run_state
+	debug_menu.hook_engine = hook_engine
+	debug_menu.vfx_manager = vfx
+	debug_menu.overlay = overlay
+	debug_menu.bootstrap = self
+	add_child(debug_menu)
+
+
 func _update_hud(extra: String = "") -> void:
 	if status_label == null:
 		return
@@ -176,7 +194,7 @@ func _update_hud(extra: String = "") -> void:
 	var hearts: int = run_state.hearts
 	var round_num: int = run_state.round_num
 	var mode_tag := "3v3 Tourney" if run_state.mode == "tournament_3v3" else "ROUNDS PvP"
-	var text := "JVRL v%s | %s | %s | R%d | %dH | [F7] Mode [F9] Draft [F8] Dump" % [
+	var text := "JVRL v%s | %s | %s | R%d | %dH | [F7] Mode [F9] Draft [F8] Dump [F6] Debug" % [
 		MOD_VERSION, mode_tag, style_name, round_num, hearts
 	]
 	if extra != "":
@@ -279,7 +297,7 @@ func dump_scene_tree() -> void:
 
 
 func _walk_node(node: Node, depth: int, lines: Array[String], interesting: Array[Dictionary]) -> void:
-	if node == hud_layer or node == overlay or node == vfx:
+	if node == hud_layer or node == overlay or node == vfx or node == debug_menu:
 		return
 	var indent := "  ".repeat(mini(depth, 16))
 	var scr: Script = node.get_script()
