@@ -72,6 +72,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	_demo_gen += 1
 	_restore_ball()
 	_stop_shake()
 	_stop_fov()
@@ -1368,3 +1369,92 @@ func _anime_on_style(style: String, color: Color) -> void:
 	var me := _local_player()
 	if me != null and (style == "Sky King" or style == "Timeskip Ace"):
 		eye_trail(me, _palette(kind)["eye"], 8.0, "style")
+
+
+# --- F5 Showcase Demo ---------------------------------------------------------------
+# ~10 s choreographed tour. In a match it also drives the 3D effects; on menu.tscn it
+# plays the screen-space sequence and finishes with the draft overlay.
+
+var _demo_gen := 0
+var _demo_running := false
+
+
+func is_demo_running() -> bool:
+	return _demo_running
+
+
+func run_showcase(draft_overlay: Node = null, run_state_ref = null) -> void:
+	if _demo_running:
+		return
+	_demo_running = true
+	_demo_gen += 1
+	var gen := _demo_gen
+	var in_match := _main_node() != null
+	var steps: Array = [
+		[0.0, "style"], [1.9, "meteor"], [3.3, "curve"], [4.6, "zero_g"],
+		[5.9, "block_breaker"], [7.5, "fever"], [9.2, "restore"], [9.6, "draft"]
+	]
+	var t := 0.0
+	for step in steps:
+		var wait: float = float(step[0]) - t
+		if wait > 0.0:
+			await get_tree().create_timer(wait).timeout
+		if gen != _demo_gen or not is_inside_tree():
+			return
+		t = float(step[0])
+		_demo_step(str(step[1]), in_match, draft_overlay, run_state_ref)
+	# Draft stays up briefly, then closes if the user has not picked.
+	await get_tree().create_timer(2.2).timeout
+	if gen != _demo_gen:
+		return
+	if draft_overlay != null and is_instance_valid(draft_overlay) and draft_overlay.visible and draft_overlay.has_method("hide_draft"):
+		draft_overlay.hide_draft()
+	_demo_running = false
+
+
+func _demo_step(step: String, in_match: bool, draft_overlay: Node, rs) -> void:
+	var pos := _ball_pos(Vector3(0, 1.8, 0))
+	match step:
+		"style":
+			on_style_transform("Sky King")
+			combo_chip("SHOWCASE DEMO", tier_color("Godly"))
+		"meteor":
+			on_ball_state_changed("meteor")
+			banner("METEOR SPIKE!", "Common")
+			on_power_strike(pos, "METEOR SPIKE!", Color(1.0, 0.40, 0.05), 1.1)
+		"curve":
+			on_ball_state_changed("curve")
+			banner("CURVE SPIKE!", "Godly")
+			on_power_strike(pos, "CURVE SPIKE!", Color(0.15, 0.90, 1.0), 0.9)
+		"zero_g":
+			on_ball_state_changed("zero_g")
+			banner("ZERO-G SET!", "Legendary")
+			on_power_strike(pos, "ZERO-G SET!", Color(1.0, 0.88, 0.40), 0.8)
+			if not in_match:
+				domain_sigil(Vector3.ZERO, Color(1.0, 0.84, 0.3), Color(0.5, 0.3, 1.0), 2.0, 1.5, null, "demo_zg")
+		"block_breaker":
+			on_ball_state_changed("block_breaker")
+			banner("BLOCK BREAKER!", "Secret")
+			on_power_strike(pos, "BLOCK BREAKER!", Color(0.90, 0.10, 0.45), 1.4)
+			shake(0.15, 0.45, _ball_screen_dir())
+		"fever":
+			on_ball_state_changed("normal")
+			on_ball_state_changed("rally_fever")
+			combo_chip("COUNTER x1.30", Color(1.0, 0.55, 0.15))
+			combo_chip("ONE-TWO x1.25", Color(0.25, 0.85, 1.0))
+			screen_flash(tier_color("Legendary"), 0.6)
+			speed_lines(Color("#ffcc29"), 0.9, 1.2)
+		"restore":
+			on_ball_state_changed("rally_end")
+			on_ball_state_changed("normal")
+			end_fx("fever")
+			end_fx("style")
+			_stop_fov()
+			for tier in ["Common", "Uncommon", "Rare"]:
+				combo_chip(tier.to_upper(), tier_color(tier))
+		"draft":
+			if draft_overlay != null and is_instance_valid(draft_overlay) and draft_overlay.has_method("show_draft"):
+				var ItemDB = preload("items.gd")
+				var owned: Array = rs.owned_ids if rs != null else []
+				var counts: Dictionary = rs.tag_counts() if rs != null else {}
+				draft_overlay.show_draft(ItemDB.roll_choices(3, owned), counts, "Showcase Demo - Draft 1 of 3")

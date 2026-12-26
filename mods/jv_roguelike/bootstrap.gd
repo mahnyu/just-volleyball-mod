@@ -93,6 +93,10 @@ func _input(event: InputEvent) -> void:
 			dump_scene_tree()
 		KEY_F9:
 			_toggle_draft_preview()
+		KEY_F5:
+			if vfx != null and not overlay.visible:
+				vfx.run_showcase(overlay, run_state)
+				_show_toast("Showcase Demo (~10s)")
 		KEY_F6, KEY_QUOTELEFT:
 			if debug_menu != null:
 				debug_menu.toggle()
@@ -194,7 +198,7 @@ func _update_hud(extra: String = "") -> void:
 	var hearts: int = run_state.hearts
 	var round_num: int = run_state.round_num
 	var mode_tag := "3v3 Tourney" if run_state.mode == "tournament_3v3" else "ROUNDS PvP"
-	var text := "JVRL v%s | %s | %s | R%d | %dH | [F7] Mode [F9] Draft [F8] Dump [F6] Debug" % [
+	var text := "JVRL v%s | %s | %s | R%d | %dH | [F5] Demo [F7] Mode [F9] Draft [F8] Dump [F6] Debug" % [
 		MOD_VERSION, mode_tag, style_name, round_num, hearts
 	]
 	if extra != "":

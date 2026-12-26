@@ -109,6 +109,17 @@ func _build_ui() -> void:
 	_status.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
 	col.add_child(_status)
 
+	var demo_btn := _btn("▶  SHOWCASE DEMO  [F5]  (~10s, everything)", _on_showcase, Color(0.55, 0.15, 0.45))
+	demo_btn.custom_minimum_size = Vector2(0, 38)
+	demo_btn.add_theme_font_size_override("font_size", 15)
+	col.add_child(demo_btn)
+	var pg := HBoxContainer.new()
+	pg.add_theme_constant_override("separation", 5)
+	pg.add_child(_btn("Sky King Preset", _on_preset.bind("Sky King"), Color(0.15, 0.30, 0.50)))
+	pg.add_child(_btn("Iron Pillar Preset", _on_preset.bind("Iron Pillar"), Color(0.50, 0.38, 0.08)))
+	pg.add_child(_btn("BFFs Squad Preset", _on_preset.bind("Triple Threat"), Color(0.50, 0.12, 0.22)))
+	col.add_child(pg)
+
 	col.add_child(HSeparator.new())
 
 	_tabs = TabContainer.new()
@@ -468,6 +479,45 @@ func _on_fire_active() -> void:
 	run_state.active_charge = 100.0  # always top up so repeated tests work
 	var msg: String = hook_engine.trigger_active_ability()
 	_toast(msg if msg != "" else "Active fired")
+
+
+# --- Showcase + presets ------------------------------------------------------------
+
+const PRESETS := {
+	"Sky King": {"items": ["meteor_spike", "hot_hand", "counter_punch"], "active": "overdrive"},
+	"Iron Pillar": {"items": ["block_hang_time", "magnet_hands", "libero_link"], "active": "boom_jump"},
+	"Triple Threat": {"items": ["rally_fever", "one_two_punch", "bffs"], "active": "sprint_burst"}
+}
+
+
+func _on_showcase() -> void:
+	if _no_vfx():
+		return
+	if vfx_manager.has_method("run_showcase"):
+		vfx_manager.run_showcase(overlay, run_state)
+		_toast("Showcase Demo running (~10s)")
+
+
+func _on_preset(style: String) -> void:
+	if run_state == null:
+		return
+	var preset: Dictionary = PRESETS[style]
+	run_state.owned_ids.clear()
+	run_state.owned_items.clear()
+	var wanted: Array = (preset["items"] as Array).duplicate()
+	wanted.append(preset["active"])
+	for item in ItemDB.ITEMS:
+		if wanted.has(item["id"]):
+			run_state.add_item(item)
+	run_state.current_style = style
+	if not run_state.unlocked_styles.has(style):
+		run_state.unlocked_styles.append(style)
+	run_state.active_charge = 100.0
+	if vfx_manager != null and vfx_manager.has_method("on_style_transform"):
+		vfx_manager.on_style_transform(style)
+	_rebuild_items()
+	_hud_refresh()
+	_toast("Preset: %s (3 items + [Q] 100%%)" % style)
 
 
 # --- VFX ---------------------------------------------------------------------------
