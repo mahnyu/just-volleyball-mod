@@ -353,8 +353,11 @@ func _update_status() -> void:
 		curve_s = _fmt_vec(ball.get("curve"))
 		var dg = ball.get("dive_g")
 		dive_s = "%.2f" % float(dg) if dg != null else "n/a"
-	_status.text = "Hooked: %s | Team size: %d\nScene: %s\nBall vel: %s\nBall curve: %s | dive_g: %s" % [
-		"yes" if hooked else "no", team, scene_path, vel_s, curve_s, dive_s
+	var role_s := "LOCAL"
+	if bootstrap != null and bootstrap.get("net_sync") != null:
+		role_s = str(bootstrap.get("net_sync").call("lobby_summary"))
+	_status.text = "Hooked: %s | Team size: %d\n%s\nScene: %s\nBall vel: %s\nBall curve: %s | dive_g: %s" % [
+		"yes" if hooked else "no", team, role_s, scene_path, vel_s, curve_s, dive_s
 	]
 	if run_state != null:
 		if _actives_info != null:

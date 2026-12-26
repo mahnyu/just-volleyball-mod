@@ -12,9 +12,11 @@ const DraftOverlayScript = preload("draft_overlay.gd")
 const HookEngineScript = preload("hook_engine.gd")
 const VfxScript = preload("vfx_manager.gd")
 const DebugMenuScript = preload("debug_menu.gd")
+const NetSyncScript = preload("net_sync.gd")
 
 var run_state
 var hook_engine: Node
+var net_sync: Node
 var overlay: CanvasLayer
 var hud_layer: CanvasLayer
 var status_label: Label
@@ -38,9 +40,15 @@ func _ready() -> void:
 	run_state = RunStateScript.new()
 	run_state.load_meta()
 
+	net_sync = NetSyncScript.new()
+	net_sync.name = "JVRLNetSync"
+	net_sync.sync_event.connect(_show_toast)
+	add_child(net_sync)
+
 	hook_engine = HookEngineScript.new()
 	hook_engine.name = "JVRLHookEngine"
 	hook_engine.run_state = run_state
+	hook_engine.net_sync = net_sync
 	hook_engine.status_event.connect(_show_toast)
 	hook_engine.round_finished.connect(_on_round_finished)
 
@@ -202,8 +210,9 @@ func _update_hud(extra: String = "") -> void:
 	var hearts: int = run_state.hearts
 	var round_num: int = run_state.round_num
 	var mode_tag := "3v3 Tourney" if run_state.mode == "tournament_3v3" else "ROUNDS PvP"
-	var text := "JVRL v%s | %s | %s | R%d | %dH | [F5] Demo [F7] Mode [F9] Draft [F8] Dump [F6] Debug" % [
-		MOD_VERSION, mode_tag, style_name, round_num, hearts
+	var role_tag: String = net_sync.role_label() if net_sync != null else "LOCAL"
+	var text := "JVRL v%s | %s | %s | %s | R%d | %dH | [F5] Demo [F7] Mode [F9] Draft [F8] Dump [F6] Debug" % [
+		MOD_VERSION, role_tag, mode_tag, style_name, round_num, hearts
 	]
 	if extra != "":
 		text += "\n" + extra

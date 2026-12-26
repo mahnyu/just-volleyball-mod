@@ -15,6 +15,7 @@ signal ball_state_changed(state_name: String)
 const ItemDB = preload("items.gd")
 
 var run_state
+var net_sync: Node
 var main_node: Node
 var ball_node: Node
 var hud_node: Node
@@ -400,6 +401,8 @@ func _handle_strike(seq: int) -> void:
 		seq, str(hitter.name) if hitter != null else "null", str(hitter_side), my_side,
 		str(hitter.get("team_touches")) if hitter != null else "?", str(is_me), str(log_vel),
 		" (guessed nearest)" if guessed else "", _active_armed])
+	if not _has_ball_authority():
+		return
 	if hitter == null or hitter_side == null or int(hitter_side) != my_side:
 		return
 
@@ -577,7 +580,18 @@ func _tick_boom_jump() -> void:
 
 
 ## Real ball-to-player magnet pull for falling balls on your side within 5m.
+func _has_ball_authority() -> bool:
+	if net_sync != null and is_instance_valid(net_sync) and net_sync.has_method("has_ball_authority"):
+		return bool(net_sync.has_ball_authority(ball_node))
+	if ball_node != null and is_instance_valid(ball_node):
+		if bool(ball_node.get("net_puppet")) or bool(ball_node.get("remote_driven")):
+			return false
+	return true
+
+
 func _tick_magnet_hands(delta: float) -> void:
+	if not _has_ball_authority():
+		return
 	if run_state == null or not run_state.has_item("magnet_hands"):
 		return
 	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
@@ -635,7 +649,14 @@ func trigger_active_ability() -> String:
 		return "Active not ready (%d%%)" % int(run_state.active_charge)
 
 	var ability: String = run_state.active_ability_id
-	_log_line("trigger_active_ability id=%s in_match=%s ball=%s" % [ability, str(main_node != null), str(ball_node != null)])
+	_log_line("trigger_active_ability id=%s in_match=%s ball=%s authority=%s" % [
+		ability, str(main_node != null), str(ball_node != null), str(_has_ball_authority())])
+	if not _has_ball_authority():
+		run_state.active_charge = 0.0
+		if net_sync != null and is_instance_valid(net_sync):
+			net_sync.send_active_request(ability)
+		_announce_active(ability)
+		return "Requested %s (sent to host)" % run_state.active_ability_name
 	run_state.active_charge = 0.0
 	_announce_active(ability)
 
