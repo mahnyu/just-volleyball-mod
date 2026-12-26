@@ -1,4 +1,4 @@
-# Just Volleyball — Roguelike Mod Design (v0.6 · 3v3 Tournament + PvP Draft)
+# Just Volleyball — Roguelike Mod Design (v0.7 · 3v3 Tournament + PvP Draft)
 
 Design only — no mod code yet. Inspired by **_Hangtime!_** (physics-driven rally escalation, explosive spikes, contextual timing windows) and **_The Binding of Isaac_** (build-defining item categories, multiplicative stacking, homing/control effects, defense-to-offense conversions, and companion scaling).
 
@@ -7,7 +7,7 @@ Design only — no mod code yet. Inspired by **_Hangtime!_** (physics-driven ral
 A run is a **5-round 3v3 bracket** (~15–20 minutes):
 
 1. **Draft Your Captain** — Pick 1 of 4 starting archetypes (sets your skew + 1 signature passive).
-2. **Round 1–4 (3v3 Sets)** — First to **7** (win by 2) against a 3v3 squad with escalating AI tier and visible **Opponent Modifiers**.
+2. **Round 1–4 (3v3 Sets)** — Escalating short sets (**First to 5** in Rounds 1–2, **First to 7** in Rounds 3–4, win by 2) against themed 3v3 squads (*Power Hitters*, *Stone Walls*, *Speedsters*) with rising AI tier and visible **Opponent Modifiers**.
 3. **Win** → **Pick 1 of 3 Items** (drawn from *Ball Overhauls*, *Trajectory/Control*, *Rally Chain*, *Conversion*, or *Squad Scaling* pools). Optional **Devil Deal** floor reward: trade 1 Heart for a guaranteed S-tier/Cursed overhaul.
 4. **Lose** → Lose **1 Heart** (start with **3 Hearts**). Retry the round or end the run.
 5. **Round 5 (Boss Final)** — First to **11** vs Max AI squad with 2 stacked modifiers. Beat it to record the winning build to `user://roguelike_save.json`.
@@ -22,6 +22,8 @@ Transform how your hits travel and feel:
 - **Knuckleball** *(V2)*: Serves and free balls apply subtle mid-air lateral wobble that disrupts opponent receive positioning.
 - **Moonshot** *(V2)*: High-arc sets hang longer in the air, giving your whole 3v3 team extra approach time and +15% jump window on the swing.
 - **Rubber Ball** *(V2)*: Ball bounces sharply off blocks and the floor; successful blocks keep more horizontal speed toward the open court.
+- **Hook Tip** *(V2 · #Set / #Spike)*: Fast, sharp drop shot right over the net to beat early/committed blockers.
+- **Pipe** *(V2 · #Jump / #Spike)*: Surprise leaping spike from the back row with bonus velocity when swinging behind the attack line.
 - **Brimstone Serve** *(Devil Deal / V2)*: Charged jump serves fire a flat, blistering line drive with huge speed multiplier — costs a wider out-of-bounds risk if mistimed.
 
 ### B. Homing & Control (*Spoon Bender / Tractor Beam*)
@@ -43,6 +45,7 @@ Turn danger and saves into weapons:
 - **Counter-Punch** *(V1)*: Every successful dive/dig charges the *next* attack on your side with +30% spike power.
 - **Mirror Wall** *(V2)*: Clean blocks reflect 110% of the incoming spike speed straight back down.
 - **Second Wind** *(V1)*: Dropping a point grants your team +15% jump & move speed on the *next* rally (stacks once).
+- **Block Hang-Time** *(V1 · #Block)*: Blocks hang noticeably longer at jump apex, making net timing far more forgiving against hard spikes.
 - **Safety Net** *(V1)*: Once per set, negate an opponent's set/match point and replay the rally.
 
 ### E. Squad / Companion Scaling (*BFFs! / Hive Mind*)
@@ -50,11 +53,13 @@ Built specifically for **3v3** with 2 CPU teammates:
 - **BFFs!** *(V1)*: Both CPU teammates get +20% jump, speed, and spike power (bigger impact than buffing just yourself).
 - **Libero Link** *(V1)*: Whenever a teammate gets the first touch (pass), your jump height boosts +18% for that rally.
 - **Triple Threat** *(V1)*: Your team's AI teammates play one difficulty tier smarter and read opponent tips faster.
+- **One-Two Punch** *(V1 · #Set / #Squad)*: Clean 2-touch / quick-tempo attacks get a `×1.25` power burst and faster recovery.
 - **Pack Tactics** *(V2)*: Two blockers jump together with wider effective coverage when the opponent swings from the front row.
 
 ### F. Cursed / Devil Deal (*Glass Cannon / High-Risk*)
 - **No Mercy** *(Cursed)*: `×1.40` team spike power, but unforced errors (out/net) give the opponent **+1 bonus point**.
 - **Heavy Gravity** *(Cursed)*: +25% ball gravity for *both* sides; win the round to gain **2 item picks** instead of 1.
+- **Limit Break** *(Late-Run / ROUNDS Comeback)*: Pushes one chosen core stat past its normal cap — over-leveling risk applies (e.g., max-power Serves/Spikes can overshoot out-of-bounds unless timed carefully).
 - **Tiny Heart** *(Devil Deal)*: Trade 1 max Heart immediately for a guaranteed Rare/Overhaul item + `×1.20` base jump.
 
 ## 3. Example Synergies (Why It Feels Like Isaac)
@@ -71,10 +76,10 @@ Built specifically for **3v3** with 2 CPU teammates:
 
 | Round | Opponent | Set Target | Enemy Modifiers |
 |---|---|---|---|
-| 1 | Rookies | First to 7 | None |
-| 2 | Club Squad | First to 7 | 1 random modifier (e.g., *Tall Frontline*, *Rocket Servers*) |
-| 3 | Varsity | First to 7 | 1 Elite modifier (e.g., *Scrappy Digs*, *Sprint Squad*) |
-| 4 | Semifinals | First to 7 | 1–2 modifiers + optional *Devil Deal* reward |
+| 1 | Rookies | First to 5 | None |
+| 2 | Club Squad *(Speedsters / Walls)* | First to 5 | 1 random modifier (e.g., *Tall Frontline*, *Rocket Servers*) |
+| 3 | Varsity *(Power Hitters)* | First to 7 | 1 Elite modifier (e.g., *Scrappy Digs*, *Sprint Squad*) |
+| 4 | Semifinals | First to 7 | 1–2 modifiers + optional *Devil Deal* / *Limit Break* |
 | 5 (Boss) | Champions | First to 11 | 2 Boss modifiers (e.g., *Tall Frontline* + *Rocket Servers*) |
 
 ## 5. PvP Mode (*ROUNDS*-Style Draft)
