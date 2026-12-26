@@ -2,15 +2,17 @@ extends Node
 ## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
 ## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
 
-const MOD_VERSION := "0.1.0"
+const MOD_VERSION := "0.2.0"
 const DUMP_TXT := "user://jv_inspector_dump.txt"
 const DUMP_JSON := "user://jv_inspector_dump.json"
 
 const ItemDB = preload("items.gd")
 const RunStateScript = preload("run_state.gd")
 const DraftOverlayScript = preload("draft_overlay.gd")
+const HookEngineScript = preload("hook_engine.gd")
 
 var run_state
+var hook_engine: Node
 var overlay: CanvasLayer
 var hud_layer: CanvasLayer
 var status_label: Label
@@ -27,6 +29,13 @@ const INTEREST_KEYWORDS := [
 func _ready() -> void:
 	run_state = RunStateScript.new()
 	run_state.load_meta()
+
+	hook_engine = HookEngineScript.new()
+	hook_engine.name = "JVRLHookEngine"
+	hook_engine.run_state = run_state
+	hook_engine.status_event.connect(_show_toast)
+	hook_engine.round_finished.connect(_on_round_finished)
+	add_child(hook_engine)
 
 	_build_hud()
 	_build_overlay()
@@ -51,6 +60,14 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.keycode:
+		KEY_Q:
+			if not overlay.visible:
+				var msg: String = hook_engine.trigger_active_ability()
+				if msg != "":
+					_show_toast(msg)
+		KEY_F7:
+			var m: String = run_state.toggle_mode()
+			_show_toast("Mode switched -> %s" % ("3v3 Tournament" if m == "tournament_3v3" else "ROUNDS PvP"))
 		KEY_F8:
 			dump_scene_tree()
 		KEY_F9:
@@ -94,8 +111,10 @@ func _update_hud(extra: String = "") -> void:
 	var style_name: String = run_state.current_style
 	var hearts: int = run_state.hearts
 	var round_num: int = run_state.round_num
-	var text := "JVRL v%s | %s | R%d | %d Hearts | [F8] Dump  [F9] Draft  [F10] Auto" % [
-		MOD_VERSION, style_name, round_num, hearts
+	var mode_tag := "3v3 Tourney" if run_state.mode == "tournament_3v3" else "ROUNDS PvP"
+	var text := "JVRL v%s | %s | %s | R%d | %dH | [Q] %s %d%% | [F7] Mode [F9] Draft [F8] Dump" % [
+		MOD_VERSION, mode_tag, style_name, round_num, hearts,
+		run_state.active_ability_name, int(run_state.active_charge)
 	]
 	if extra != "":
 		text += "\n" + extra
@@ -111,15 +130,43 @@ func _toggle_draft_preview() -> void:
 	if overlay.visible:
 		overlay.hide_draft()
 		return
-	var count := 3
+	var is_pvp: bool = (run_state.mode == "pvp_rounds")
+	var count := 5 if is_pvp else 3
+	var title := "ROUNDS PvP — Loser Picks 1 of 5" if is_pvp else "3v3 Tournament — Draft 1 of 3"
 	var picks: Array = ItemDB.roll_choices(count, run_state.owned_ids)
-	overlay.show_draft(picks, run_state.tag_counts(), "3v3 Tournament — Draft 1 Item (Preview)")
+	overlay.show_draft(picks, run_state.tag_counts(), title)
+
+
+func _on_round_finished(won: bool) -> void:
+	if run_state.mode == "pvp_rounds":
+		if won:
+			run_state.pvp_you_rounds += 1
+			_show_toast("Round won (%d-%d)! Waiting for opponent draft." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+		else:
+			run_state.pvp_opp_rounds += 1
+			var picks: Array = ItemDB.roll_choices(5, run_state.owned_ids)
+			overlay.show_draft(picks, run_state.tag_counts(), "ROUNDS PvP — Catch-Up Draft (Pick 1 of 5)")
+		return
+
+	if won:
+		run_state.round_num += 1
+		var picks: Array = ItemDB.roll_choices(3, run_state.owned_ids)
+		overlay.show_draft(picks, run_state.tag_counts(), "Round Won! Draft 1 Item for Round %d" % run_state.round_num)
+	else:
+		run_state.hearts = maxi(0, run_state.hearts - 1)
+		if run_state.hearts <= 0:
+			_show_toast("Run Over at Round %d — progress reset!" % run_state.round_num)
+			run_state.reset_run()
+		else:
+			_show_toast("Round lost! %d Hearts left." % run_state.hearts)
 
 
 func _on_item_chosen(item: Dictionary) -> void:
 	var result: Dictionary = run_state.add_item(item)
 	var msg := "Picked: %s" % item.get("name", "?")
-	if result.has("transformed"):
+	if result.has("equipped_active"):
+		msg = "Equipped Active [Q]: %s" % result["equipped_active"]
+	elif result.has("transformed"):
 		msg += "  >> STYLE TRANSFORM: %s!" % result["transformed"]
 	run_state.save_meta()
 	_show_toast(msg)

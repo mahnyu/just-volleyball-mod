@@ -91,6 +91,69 @@ const ITEMS := [
 		"category": "Control",
 		"tags": ["Set"],
 		"desc": "Teammate sets track closer to your jump apex."
+	},
+	{
+		"id": "curve_spike",
+		"name": "Curve Spike",
+		"kind": "active",
+		"tier": "Godly",
+		"category": "Active [Q]",
+		"tags": ["Spike"],
+		"desc": "Arms a sharp mid-air curve on your next strike."
+	},
+	{
+		"id": "zero_g_set",
+		"name": "Zero-G Set",
+		"kind": "active",
+		"tier": "Legendary",
+		"category": "Active [Q]",
+		"tags": ["Set"],
+		"desc": "Lowers ball gravity on your next set for huge hang-time."
+	},
+	{
+		"id": "block_breaker",
+		"name": "Block Breaker",
+		"kind": "active",
+		"tier": "Secret",
+		"category": "Active [Q]",
+		"tags": ["Spike"],
+		"desc": "Next strike fires at x1.45 power to punch through blocks."
+	},
+	{
+		"id": "boom_jump",
+		"name": "Boom Jump",
+		"kind": "active",
+		"tier": "Rare",
+		"category": "Active [Q]",
+		"tags": ["Jump"],
+		"desc": "Instant vertical launch + boosted jump charge cap."
+	},
+	{
+		"id": "fourth_touch",
+		"name": "4th Touch",
+		"kind": "active",
+		"tier": "Secret",
+		"category": "Active [Q]",
+		"tags": ["Defense"],
+		"desc": "Clears touch bar so your squad can legally save the rally."
+	},
+	{
+		"id": "sprint_burst",
+		"name": "Sprint Burst",
+		"kind": "active",
+		"tier": "Common",
+		"category": "Active [Q]",
+		"tags": ["Defense"],
+		"desc": "Unlimited stamina + speed burst for 4 seconds."
+	},
+	{
+		"id": "overdrive",
+		"name": "Overdrive",
+		"kind": "active",
+		"tier": "Godly",
+		"category": "Active [Q]",
+		"tags": ["Spike", "Jump"],
+		"desc": "+25% power and unlimited stamina for 6 seconds."
 	}
 ]
 

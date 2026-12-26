@@ -12,12 +12,57 @@ var round_num := 1
 var owned_ids: Array = []
 var owned_items: Array = []
 var unlocked_styles: Array = ["All-Rounder"]
+var active_ability_id := "overdrive"
+var active_ability_name := "Overdrive"
+var active_charge := 100.0
+var pvp_you_rounds := 0
+var pvp_opp_rounds := 0
+
+
+func has_item(item_id: String) -> bool:
+	return owned_ids.has(item_id)
+
+
+func add_charge(amount: float) -> void:
+	active_charge = minf(100.0, active_charge + amount)
+
+
+func toggle_mode() -> String:
+	mode = "pvp_rounds" if mode == "tournament_3v3" else "tournament_3v3"
+	return mode
+
+
+func target_points() -> int:
+	if mode == "pvp_rounds":
+		return 5
+	if round_num <= 2:
+		return 5
+	elif round_num <= 4:
+		return 7
+	return 11
+
+
+func reset_run() -> void:
+	current_style = "All-Rounder"
+	hearts = max_hearts
+	round_num = 1
+	owned_ids.clear()
+	owned_items.clear()
+	active_charge = 100.0
+	pvp_you_rounds = 0
+	pvp_opp_rounds = 0
 
 
 func add_item(item: Dictionary) -> Dictionary:
+	var result := {}
+	if item.get("kind", "passive") == "active":
+		active_ability_id = item["id"]
+		active_ability_name = item["name"]
+		active_charge = 100.0
+		result["equipped_active"] = active_ability_name
+		return result
 	owned_ids.append(item["id"])
 	owned_items.append(item)
-	var result := {}
 	var counts := tag_counts()
 	for tag in item.get("tags", []):
 		if int(counts.get(tag, 0)) >= 3 and ItemDB.TRANSFORMATIONS.has(tag):
