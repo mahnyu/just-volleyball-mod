@@ -33,6 +33,9 @@ var _rally_fever_on := false
 var _round_lock := false
 var _scan_timer := 0.0
 var _default_dive_g := 1.0
+var last_strike_tags: Array = []  ## read by vfx_manager: "counter", "one_two"
+var _zero_g_pending := false
+var _zero_g_timer := 0.0
 var _powered_color := Color.WHITE
 var _powered_strength := 0.0
 
@@ -42,6 +45,11 @@ func _process(delta: float) -> void:
 	if _scan_timer <= 0.0:
 		_scan_timer = 0.5
 		_ensure_attached()
+
+	if _zero_g_timer > 0.0:
+		_zero_g_timer -= delta
+		if _zero_g_timer <= 0.0:
+			_reset_zero_g()
 
 	if _active_timer > 0.0:
 		_active_timer -= delta
@@ -129,6 +137,7 @@ func _tick_passives(_delta: float) -> void:
 	elif cross_seq == 0 and _rally_fever_on:
 		_rally_fever_on = false
 		ball_state_changed.emit("rally_end")
+		_restore_buffs()
 
 	for p in _team_players:
 		if not is_instance_valid(p):
@@ -167,7 +176,9 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 			return
 		_last_strike_seq = int(raw_seq)
 
-	# Any new contact (either side) ends the previous shot's visuals.
+	# Any new contact (either side) ends the previous shot's visuals and Zero-G gravity.
+	_reset_zero_g()
+	last_strike_tags = []
 	_powered_strength = 0.0
 	ball_state_changed.emit("normal")
 
@@ -214,6 +225,7 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 	# Item: One-Two Punch (2nd touch / quick attack)
 	if touches == 2 and run_state.has_item("one_two_punch"):
 		mult *= 1.25
+		last_strike_tags.append("one_two")
 		notes.append("One-Two x1.25")
 		chips.append(["ONE-TWO x1.25", Color(0.25, 0.85, 1.0)])
 
@@ -221,6 +233,7 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 	if _counter_charged and (touches >= 2 or vel.y < 1.5):
 		_counter_charged = false
 		mult *= 1.30
+		last_strike_tags.append("counter")
 		notes.append("Counter-Punch x1.30")
 		chips.append(["COUNTER x1.30", Color(1.0, 0.55, 0.15)])
 		countered = true
@@ -258,6 +271,8 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 		fx_strength = 0.9
 	elif is_me and _active_armed == "zero_g_set":
 		ball_node.set("dive_g", 0.35)
+		_zero_g_pending = true
+		_zero_g_timer = 5.0
 		_active_armed = ""
 		notes.append("ZERO-G SET!")
 		state = "zero_g"
@@ -313,6 +328,8 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 
 
 func _on_ball_bounced(_a = null, _b = null) -> void:
+	_zero_g_pending = false
+	_zero_g_timer = 0.0
 	if ball_node != null and is_instance_valid(ball_node):
 		ball_node.set("dive_g", _default_dive_g)
 		if _powered_strength > 0.0 and ball_node is Node3D:
@@ -321,6 +338,8 @@ func _on_ball_bounced(_a = null, _b = null) -> void:
 	ball_state_changed.emit("normal")
 	if _rally_fever_on:
 		ball_state_changed.emit("rally_end")
+		_rally_fever_on = false
+		_restore_buffs()
 	_rally_fever_on = false
 	_last_passer_is_bot = false
 
@@ -385,10 +404,39 @@ func _announce_active(ability_id: String) -> void:
 
 func _on_active_expired() -> void:
 	_active_armed = ""
+	_restore_buffs()
+
+
+func _reset_zero_g() -> void:
+	_zero_g_timer = 0.0
+	if not _zero_g_pending:
+		return
+	_zero_g_pending = false
+	if ball_node != null and is_instance_valid(ball_node):
+		ball_node.set("dive_g", _default_dive_g)
+
+
+## Recompute stamina/jump buffs from what is still active (BFFs!, Overdrive,
+## Sprint Burst, Boom Jump, Sky King, Libero Link) instead of blanket-wiping them.
+func _restore_buffs() -> void:
+	var has_bffs: bool = run_state != null and run_state.has_item("bffs")
+	var has_libero: bool = run_state != null and run_state.has_item("libero_link")
 	for p in _team_players:
-		if is_instance_valid(p):
-			p.set("stamina_unlimited", false)
-			p.set("jump_charge_cap", 1.0)
+		if not is_instance_valid(p):
+			continue
+		var is_me: bool = (p == local_player)
+		var unlimited: bool = _rally_fever_on or (has_bffs and bool(p.get("is_bot"))) or _active_armed == "overdrive" or _active_armed == "sprint_burst"
+		var cap := 1.0
+		if unlimited:
+			cap = 1.25
+		elif is_me and _active_armed == "boom_jump":
+			cap = 1.55
+		elif is_me and has_libero and _last_passer_is_bot:
+			cap = 1.18
+		elif is_me and run_state != null and run_state.current_style == "Sky King":
+			cap = 1.22
+		p.set("stamina_unlimited", unlimited)
+		p.set("jump_charge_cap", cap)
 
 
 func _poll_scores() -> void:

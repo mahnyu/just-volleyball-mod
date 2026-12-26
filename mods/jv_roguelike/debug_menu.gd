@@ -219,6 +219,14 @@ func _build_vfx_tab() -> void:
 	g.add_child(_btn("Combo Chip", _on_combo_chip))
 	g.add_child(_btn("Toggle Rally Fever", _on_toggle_fever, Color(0.40, 0.30, 0.08)))
 
+	box.add_child(_header("Anime Shader FX"))
+	var ag := _grid(box)
+	ag.add_child(_btn("Impact Frame + Speedlines", _on_impact_speed, Color(0.35, 0.10, 0.20)))
+	ag.add_child(_btn("Shadow-Flame Aura", _on_shadow_flame, Color(0.25, 0.10, 0.40)))
+	ag.add_child(_btn("Domain Floor Sigil", _on_domain_sigil, Color(0.40, 0.30, 0.08)))
+	ag.add_child(_btn("Lightning / Slash Burst", _on_lightning_slash, Color(0.08, 0.30, 0.40)))
+	ag.add_child(_btn("Eye Trail + FOV Punch", _on_eye_fov, Color(0.10, 0.35, 0.35)))
+
 	box.add_child(_header("Banner Test"))
 	var bg := _grid(box, 3)
 	for t in BANNER_TIERS:
@@ -506,6 +514,46 @@ func _on_combo_chip() -> void:
 	if _no_vfx():
 		return
 	vfx_manager.combo_chip("COMBO x%d!" % randi_range(2, 9), TIER_COLORS["Uncommon"])
+
+
+func _on_impact_speed() -> void:
+	if _no_vfx():
+		return
+	vfx_manager.impact_frame(Color(1.0, 0.1, 0.3), 0.14, 0.014)
+	vfx_manager.speed_lines(Color(1.0, 0.3, 0.45), 1.0, 0.8, _focus_pos())
+
+
+func _on_shadow_flame() -> void:
+	if _no_vfx():
+		return
+	vfx_manager.shadow_flame("shadow", 4.0, true, "dbg")
+
+
+func _on_domain_sigil() -> void:
+	if _no_vfx():
+		return
+	var p := _focus_pos()
+	vfx_manager.domain_sigil(p, Color("#5ce6ff"), Color("#b44cff"), 2.4, 3.0, null, "dbg")
+
+
+func _on_lightning_slash() -> void:
+	if _no_vfx():
+		return
+	var p := _focus_pos()
+	vfx_manager.lightning_burst(p, Color(0.4, 0.95, 1.0), 8, 2.6, 0.35)
+	vfx_manager.slash_arc(p, Color(1.0, 0.15, 0.35), Vector3(1, 0, 0), 3.0, 0.3)
+
+
+func _on_eye_fov() -> void:
+	if _no_vfx():
+		return
+	var me = hook_engine.get("local_player") if hook_engine != null else null
+	if me != null and is_instance_valid(me) and me is Node3D:
+		vfx_manager.eye_trail(me, Color("#66e8ff"), 4.0, "dbg")
+	else:
+		_toast("No local player for eye trail")
+	vfx_manager.fov_punch(-4.0, 0.45)
+	vfx_manager.shake(0.08, 0.3, Vector2(1, 0))
 
 
 func _on_banner(tier: String) -> void:
