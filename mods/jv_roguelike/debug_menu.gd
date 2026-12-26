@@ -109,6 +109,18 @@ func _build_ui() -> void:
 	_status.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
 	col.add_child(_status)
 
+	var qg := HBoxContainer.new()
+	qg.add_theme_constant_override("separation", 5)
+	for spec in [["⚽ SUMMON BALL", _on_summon_ball, Color(0.10, 0.40, 0.25)],
+			["⚡ USE ABILITY [Q]", _on_fire_active, Color(0.55, 0.30, 0.05)],
+			["⚽⚡ SUMMON & FIRE", _on_summon_and_fire, Color(0.50, 0.10, 0.50)]]:
+		var qb := _btn(spec[0], spec[1], spec[2])
+		qb.custom_minimum_size = Vector2(0, 40)
+		qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		qb.add_theme_font_size_override("font_size", 14)
+		qg.add_child(qb)
+	col.add_child(qg)
+
 	var demo_btn := _btn("▶  SHOWCASE DEMO  [F5]  (~10s, everything)", _on_showcase, Color(0.55, 0.15, 0.45))
 	demo_btn.custom_minimum_size = Vector2(0, 38)
 	demo_btn.add_theme_font_size_override("font_size", 15)
@@ -317,8 +329,8 @@ func _fmt_vec(v) -> String:
 
 func _update_status() -> void:
 	if _warn_label != null:
-		var scene := get_tree().current_scene if get_tree() != null else null
-		_warn_label.visible = scene == null or scene.name != "Main"
+		var hm = hook_engine.get("main_node") if hook_engine != null else null
+		_warn_label.visible = not (hm != null and is_instance_valid(hm))
 	var hooked := false
 	var team := 0
 	var ball: Node = null
@@ -470,6 +482,21 @@ func _on_fill_charge() -> void:
 		return
 	run_state.active_charge = 100.0
 	_toast("Charge filled to 100%")
+
+
+func _on_summon_ball() -> void:
+	if hook_engine == null:
+		_toast("Hook engine unavailable")
+		return
+	_toast(hook_engine.summon_ball())
+
+
+func _on_summon_and_fire() -> void:
+	if hook_engine == null:
+		_toast("Hook engine unavailable")
+		return
+	_toast(hook_engine.summon_ball())
+	_on_fire_active()
 
 
 func _on_fire_active() -> void:

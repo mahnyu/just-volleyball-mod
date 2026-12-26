@@ -85,9 +85,37 @@ func _physics_process(delta: float) -> void:
 	_tick_sprint_burst(delta)
 
 
+func _is_main_node(n: Node) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	var scr = n.get_script()
+	if scr != null and str(scr.resource_path) == "res://game/main/main.gd":
+		return true
+	return n.name == "Main" and (n.get_node_or_null("Ball") != null or n.get("ball") != null)
+
+
+## Depth-first search for an embedded Main (e.g. practice court inside menu.tscn).
+func _find_embedded_main(node: Node, depth: int = 0) -> Node:
+	if depth > 14:
+		return null
+	for c in node.get_children():
+		if _is_main_node(c):
+			return c
+		var r := _find_embedded_main(c, depth + 1)
+		if r != null:
+			return r
+	return null
+
+
 func _ensure_attached() -> void:
-	var cur := get_tree().current_scene
-	if cur == null or cur.name != "Main":
+	var cur: Node = get_tree().current_scene
+	if not _is_main_node(cur):
+		# Reuse the previously hooked embedded Main while it is still alive.
+		if main_node != null and is_instance_valid(main_node) and main_node.is_inside_tree() and main_node != cur:
+			cur = main_node
+		else:
+			cur = _find_embedded_main(get_tree().root)
+	if cur == null:
 		main_node = null
 		ball_node = null
 		hud_node = null
@@ -98,6 +126,14 @@ func _ensure_attached() -> void:
 		_rally_fever_on = false
 		return
 
+	if main_node != cur:
+		# Switched scene (Menu <-> Match): drop stale refs.
+		ball_node = null
+		hud_node = null
+		local_player = null
+		_connected_ball = null
+		_last_you = -1
+		_last_opp = -1
 	main_node = cur
 	if ball_node == null or not is_instance_valid(ball_node):
 		var found_ball = main_node.get("ball")
@@ -120,7 +156,7 @@ func _ensure_attached() -> void:
 			ball_node.connect("bounced", _on_ball_bounced)
 		if ball_node.has_signal("net_hit") and not ball_node.is_connected("net_hit", _on_ball_net_hit):
 			ball_node.connect("net_hit", _on_ball_net_hit)
-		emit_signal("status_event", "Hooked /root/Main (team=%d, ball=ok)" % _team_players.size())
+		emit_signal("status_event", "Hooked %s (team=%d, ball=ok)" % [str(main_node.get_path()), _team_players.size()])
 
 
 func _refresh_team_players() -> void:
@@ -136,6 +172,36 @@ func _refresh_team_players() -> void:
 		if child is CharacterBody3D and child.get("team_side") != null:
 			if int(child.get("team_side")) == my_side:
 				_team_players.append(child)
+
+
+## Place the ball just in front of / above the local player and release it.
+func summon_ball() -> String:
+	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
+		_ensure_attached()
+	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
+		_log_line("summon_ball: no ball hooked")
+		return "No ball found (not in a match)"
+	if local_player == null or not is_instance_valid(local_player):
+		local_player = _find_local_player()
+	var b := ball_node as Node3D
+	var before_pos := b.global_position
+	var before_vel = ball_node.get("vel")
+	var target := before_pos
+	if local_player is Node3D and is_instance_valid(local_player):
+		var lp := local_player as Node3D
+		var fwd := -lp.global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length() < 0.1:
+			fwd = Vector3(0, 0, 0.8)
+		else:
+			fwd = fwd.normalized() * 0.8
+		target = lp.global_position + Vector3(0, 2.2, 0) + fwd
+	b.global_position = target
+	ball_node.set("frozen", false)
+	ball_node.set("serve_held", false)
+	ball_node.set("vel", Vector3(0, 2.5, 0))
+	_log_line("summon_ball pos %s -> %s | vel %s -> %s" % [str(before_pos), str(b.global_position), str(before_vel), str(ball_node.get("vel"))])
+	return "Ball summoned"
 
 
 func _tick_passives(_delta: float) -> void:
