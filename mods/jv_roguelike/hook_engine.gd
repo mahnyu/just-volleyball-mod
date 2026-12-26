@@ -6,6 +6,13 @@ extends Node
 signal score_changed(you: int, opp: int)
 signal round_finished(won: bool)
 signal status_event(msg: String)
+signal power_strike(pos: Vector3, label: String, color: Color, strength: float)
+signal powered_bounce(pos: Vector3, color: Color, strength: float)
+signal combo_popup(label: String, color: Color)
+signal active_triggered(ability_id: String, label: String, tier: String)
+signal ball_state_changed(state_name: String)
+
+const ItemDB = preload("items.gd")
 
 var run_state
 var main_node: Node
@@ -26,6 +33,8 @@ var _rally_fever_on := false
 var _round_lock := false
 var _scan_timer := 0.0
 var _default_dive_g := 1.0
+var _powered_color := Color.WHITE
+var _powered_strength := 0.0
 
 
 func _process(delta: float) -> void:
@@ -55,19 +64,23 @@ func _ensure_attached() -> void:
 		local_player = null
 		_team_players.clear()
 		_connected_ball = null
+		_powered_strength = 0.0
+		_rally_fever_on = false
 		return
 
 	main_node = cur
 	if ball_node == null or not is_instance_valid(ball_node):
-		ball_node = main_node.get("ball")
-		if ball_node == null:
-			ball_node = main_node.get_node_or_null("Ball")
+		var found_ball = main_node.get("ball")
+		if not is_instance_valid(found_ball):
+			found_ball = main_node.get_node_or_null("Ball")
+		ball_node = found_ball
 	if hud_node == null or not is_instance_valid(hud_node):
 		hud_node = main_node.get_node_or_null("UiLayer/Hud")
 	if local_player == null or not is_instance_valid(local_player):
-		local_player = main_node.get("player")
-		if local_player == null:
-			local_player = main_node.get_node_or_null("Player")
+		var found_player = main_node.get("player")
+		if not is_instance_valid(found_player):
+			found_player = main_node.get_node_or_null("Player")
+		local_player = found_player
 
 	_refresh_team_players()
 
@@ -112,8 +125,10 @@ func _tick_passives(_delta: float) -> void:
 	if has_fever and cross_seq >= 6 and not _rally_fever_on:
 		_rally_fever_on = true
 		emit_signal("status_event", "RALLY FEVER ACTIVE! (+20% jump & unlimited stamina)")
-	elif cross_seq == 0:
+		ball_state_changed.emit("rally_fever")
+	elif cross_seq == 0 and _rally_fever_on:
 		_rally_fever_on = false
+		ball_state_changed.emit("rally_end")
 
 	for p in _team_players:
 		if not is_instance_valid(p):
@@ -146,30 +161,44 @@ func _tick_passives(_delta: float) -> void:
 func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 	if ball_node == null or not is_instance_valid(ball_node) or run_state == null:
 		return
-	var seq := int(ball_node.get("strike_seq"))
-	if seq == _last_strike_seq:
-		return
-	_last_strike_seq = seq
+	var raw_seq = ball_node.get("strike_seq")
+	if raw_seq != null:
+		if int(raw_seq) == _last_strike_seq:
+			return
+		_last_strike_seq = int(raw_seq)
+
+	# Any new contact (either side) ends the previous shot's visuals.
+	_powered_strength = 0.0
+	ball_state_changed.emit("normal")
 
 	var hitter = ball_node.get("hit_by")
 	if hitter == null:
 		hitter = ball_node.get("strike_source")
-	if hitter == null or not is_instance_valid(hitter):
+	if not is_instance_valid(hitter) or not (hitter is Node):
 		return
 
 	var my_side := 1
-	if local_player != null and is_instance_valid(local_player):
+	if local_player != null and is_instance_valid(local_player) and local_player.get("team_side") != null:
 		my_side = int(local_player.get("team_side"))
-	if int(hitter.get("team_side")) != my_side:
+	if hitter.get("team_side") == null or int(hitter.get("team_side")) != my_side:
 		return
 
 	var is_me: bool = (hitter == local_player)
 	var is_bot := bool(hitter.get("is_bot"))
-	var touches := int(hitter.get("team_touches"))
-	var dig_w := float(ball_node.get("dig_weight"))
-	var vel: Vector3 = ball_node.get("vel")
+	var touches := int(hitter.get("team_touches")) if hitter.get("team_touches") != null else 0
+	var dig_w := float(ball_node.get("dig_weight")) if ball_node.get("dig_weight") != null else 0.0
+	var raw_vel = ball_node.get("vel")
+	if not (raw_vel is Vector3):
+		return
+	var vel: Vector3 = raw_vel
 	var mult := 1.0
 	var notes: Array[String] = []
+	var chips: Array = []
+	var state := "normal"
+	var fx_label := ""
+	var fx_color := Color(0.55, 0.95, 0.60)
+	var fx_strength := 0.0
+	var countered := false
 
 	# Charge Active Ability meter on every clean team touch
 	run_state.add_charge(14.0 if is_me else 7.0)
@@ -180,34 +209,41 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 		if dig_w > 0.1 and run_state.has_item("counter_punch"):
 			_counter_charged = true
 			notes.append("Counter-Punch charged!")
+			chips.append(["COUNTER READY", Color(0.45, 0.95, 0.80)])
 
 	# Item: One-Two Punch (2nd touch / quick attack)
 	if touches == 2 and run_state.has_item("one_two_punch"):
 		mult *= 1.25
 		notes.append("One-Two x1.25")
+		chips.append(["ONE-TWO x1.25", Color(0.25, 0.85, 1.0)])
 
 	# Item: Counter-Punch release on attack
 	if _counter_charged and (touches >= 2 or vel.y < 1.5):
 		_counter_charged = false
 		mult *= 1.30
 		notes.append("Counter-Punch x1.30")
+		chips.append(["COUNTER x1.30", Color(1.0, 0.55, 0.15)])
+		countered = true
 
 	# Item: Hot Hand (combo scaling)
 	if run_state.has_item("hot_hand"):
-		var tier := mini(int(ball_node.get("combo_tier")) + 1, 3)
+		var combo := int(ball_node.get("combo_tier")) if ball_node.get("combo_tier") != null else 0
+		var tier := mini(combo + 1, 3)
 		var hh_mult := 1.0 + 0.08 * float(tier)
 		mult *= hh_mult
 		notes.append("HotHand x%.2f" % hh_mult)
+		chips.append(["HOT HAND x%.2f" % hh_mult, Color(1.0, 0.80, 0.22)])
 
 	# Item: BFFs! teammate power boost
 	if is_bot and run_state.has_item("bffs"):
 		mult *= 1.20
 		notes.append("BFFs x1.20")
+		chips.append(["BFFs x1.20", Color(0.55, 0.95, 0.60)])
 
 	# Style bonus
 	if is_me and run_state.current_style == "Sky King":
 		mult *= 1.12
-	elif is_me and run_state.current_style == "Server Specialist" and bool(hitter.get("serving")):
+	elif is_me and run_state.current_style == "Server Specialist" and hitter.get("serving") == true:
 		mult *= 1.22
 
 	# Armed Active Abilities (Volleyball Legends-inspired)
@@ -216,27 +252,61 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 		ball_node.set("curve", dir * 4.5)
 		_active_armed = ""
 		notes.append("CURVE SPIKE!")
+		state = "curve"
+		fx_label = "CURVE SPIKE!"
+		fx_color = Color(0.15, 0.90, 1.0)
+		fx_strength = 0.9
 	elif is_me and _active_armed == "zero_g_set":
 		ball_node.set("dive_g", 0.35)
 		_active_armed = ""
 		notes.append("ZERO-G SET!")
+		state = "zero_g"
+		fx_label = "ZERO-G SET!"
+		fx_color = Color(1.0, 0.88, 0.40)
+		fx_strength = 0.8
 	elif is_me and _active_armed == "block_breaker":
 		mult *= 1.45
 		_active_armed = ""
 		notes.append("BLOCK BREAKER!")
+		state = "block_breaker"
+		fx_label = "BLOCK BREAKER!"
+		fx_color = Color(0.90, 0.10, 0.45)
+		fx_strength = 1.4
 	elif is_me and _active_armed == "overdrive":
 		mult *= 1.25
 
 	# Item: Meteor Spike (steeper drop + extra gravity on downward hits)
-	if run_state.has_item("meteor_spike") and vel.y < 0.5 and touches >= 2:
+	var meteor: bool = run_state.has_item("meteor_spike") and vel.y < 0.5 and touches >= 2
+	if meteor:
 		ball_node.set("dive_g", _default_dive_g * 1.35)
 		vel.y -= 2.2
 		notes.append("Meteor")
+		if state == "normal":
+			state = "meteor"
+			fx_label = "METEOR SPIKE!"
+			fx_color = Color(1.0, 0.40, 0.05)
+			fx_strength = 1.1
 
 	if absf(mult - 1.0) > 0.01:
 		ball_node.set("vel", vel * mult)
-	elif run_state.has_item("meteor_spike") and vel.y < 0.5 and touches >= 2:
+	elif meteor:
 		ball_node.set("vel", vel)
+
+	if countered:
+		if fx_strength <= 0.0:
+			fx_color = Color(1.0, 0.55, 0.15)
+		fx_strength = maxf(fx_strength, 1.0)
+	elif fx_strength <= 0.0 and mult > 1.01:
+		fx_strength = 0.45
+
+	if state != "normal":
+		ball_state_changed.emit(state)
+	for chip in chips:
+		combo_popup.emit(chip[0], chip[1])
+	if fx_strength > 0.0 and ball_node is Node3D:
+		_powered_color = fx_color
+		_powered_strength = fx_strength
+		power_strike.emit(ball_node.global_position, fx_label, fx_color, fx_strength)
 
 	if notes.size() > 0:
 		emit_signal("status_event", " | ".join(notes))
@@ -245,6 +315,12 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 func _on_ball_bounced(_a = null, _b = null) -> void:
 	if ball_node != null and is_instance_valid(ball_node):
 		ball_node.set("dive_g", _default_dive_g)
+		if _powered_strength > 0.0 and ball_node is Node3D:
+			powered_bounce.emit(ball_node.global_position, _powered_color, _powered_strength)
+	_powered_strength = 0.0
+	ball_state_changed.emit("normal")
+	if _rally_fever_on:
+		ball_state_changed.emit("rally_end")
 	_rally_fever_on = false
 	_last_passer_is_bot = false
 
@@ -261,6 +337,7 @@ func trigger_active_ability() -> String:
 
 	var ability: String = run_state.active_ability_id
 	run_state.active_charge = 0.0
+	_announce_active(ability)
 
 	match ability:
 		"boom_jump":
@@ -294,6 +371,16 @@ func trigger_active_ability() -> String:
 			_active_timer = 6.0
 			_active_armed = "overdrive"
 			return "OVERDRIVE! (+25% power & unlimited stamina 6s)"
+
+
+func _announce_active(ability_id: String) -> void:
+	var label: String = run_state.active_ability_name
+	var tier := "Common"
+	for item in ItemDB.ITEMS:
+		if item["id"] == ability_id:
+			tier = item["tier"]
+			break
+	active_triggered.emit(ability_id, label.to_upper() + "!", tier)
 
 
 func _on_active_expired() -> void:

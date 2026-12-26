@@ -2,7 +2,7 @@ extends Node
 ## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
 ## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
 
-const MOD_VERSION := "0.2.0"
+const MOD_VERSION := "0.3.0"
 const DUMP_TXT := "user://jv_inspector_dump.txt"
 const DUMP_JSON := "user://jv_inspector_dump.json"
 
@@ -10,12 +10,18 @@ const ItemDB = preload("items.gd")
 const RunStateScript = preload("run_state.gd")
 const DraftOverlayScript = preload("draft_overlay.gd")
 const HookEngineScript = preload("hook_engine.gd")
+const VfxScript = preload("vfx_manager.gd")
 
 var run_state
 var hook_engine: Node
 var overlay: CanvasLayer
 var hud_layer: CanvasLayer
 var status_label: Label
+var vfx: Node
+var charge_bar: ProgressBar
+var charge_label: Label
+var _charge_fill: StyleBoxFlat
+var _hud_clock := 0.0
 var auto_dump := false
 var _last_scene_path := ""
 var _dump_count := 0
@@ -35,6 +41,17 @@ func _ready() -> void:
 	hook_engine.run_state = run_state
 	hook_engine.status_event.connect(_show_toast)
 	hook_engine.round_finished.connect(_on_round_finished)
+
+	vfx = VfxScript.new()
+	vfx.name = "JVRLVfx"
+	vfx.run_state = run_state
+	vfx.hook_engine = hook_engine
+	add_child(vfx)
+	hook_engine.power_strike.connect(vfx.on_power_strike)
+	hook_engine.powered_bounce.connect(vfx.on_powered_bounce)
+	hook_engine.combo_popup.connect(vfx.combo_chip)
+	hook_engine.active_triggered.connect(vfx.on_active_triggered)
+	hook_engine.ball_state_changed.connect(vfx.on_ball_state_changed)
 	add_child(hook_engine)
 
 	_build_hud()
@@ -44,7 +61,8 @@ func _ready() -> void:
 	_update_hud()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_sync_charge_bar(delta)
 	var cur := get_tree().current_scene
 	if cur != null:
 		var path := cur.scene_file_path
@@ -90,12 +108,58 @@ func _build_hud() -> void:
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	panel.add_child(column)
 
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 13)
 	status_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
-	panel.add_child(status_label)
+	column.add_child(status_label)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+
+	charge_bar = ProgressBar.new()
+	charge_bar.custom_minimum_size = Vector2(180, 12)
+	charge_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	charge_bar.max_value = 100.0
+	charge_bar.show_percentage = false
+	charge_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.12, 0.14, 0.20, 0.95)
+	back.set_corner_radius_all(6)
+	charge_bar.add_theme_stylebox_override("background", back)
+	_charge_fill = StyleBoxFlat.new()
+	_charge_fill.set_corner_radius_all(6)
+	charge_bar.add_theme_stylebox_override("fill", _charge_fill)
+	row.add_child(charge_bar)
+
+	charge_label = Label.new()
+	charge_label.add_theme_font_size_override("font_size", 12)
+	row.add_child(charge_label)
+	_sync_charge_bar(0.0)
+
+
+func _sync_charge_bar(delta: float) -> void:
+	if charge_bar == null or run_state == null:
+		return
+	_hud_clock += delta
+	var charge: float = run_state.active_charge
+	var ready_now := charge >= 100.0
+	charge_bar.value = charge
+	var tint := Color(0.35, 0.55, 0.85)
+	if ready_now:
+		tint = Color(1.0, 0.80, 0.22).lerp(Color(0.25, 0.90, 1.0), 0.5 + 0.5 * sin(_hud_clock * 4.0))
+	_charge_fill.bg_color = tint
+	_charge_fill.shadow_color = Color(tint.r, tint.g, tint.b, 0.6)
+	_charge_fill.shadow_size = 6 if ready_now else 0
+	charge_label.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.4))
+	charge_label.text = "[Q] %s %s" % [run_state.active_ability_name, "READY" if ready_now else "%d%%" % int(charge)]
 
 
 func _build_overlay() -> void:
@@ -112,9 +176,8 @@ func _update_hud(extra: String = "") -> void:
 	var hearts: int = run_state.hearts
 	var round_num: int = run_state.round_num
 	var mode_tag := "3v3 Tourney" if run_state.mode == "tournament_3v3" else "ROUNDS PvP"
-	var text := "JVRL v%s | %s | %s | R%d | %dH | [Q] %s %d%% | [F7] Mode [F9] Draft [F8] Dump" % [
-		MOD_VERSION, mode_tag, style_name, round_num, hearts,
-		run_state.active_ability_name, int(run_state.active_charge)
+	var text := "JVRL v%s | %s | %s | R%d | %dH | [F7] Mode [F9] Draft [F8] Dump" % [
+		MOD_VERSION, mode_tag, style_name, round_num, hearts
 	]
 	if extra != "":
 		text += "\n" + extra
@@ -168,6 +231,7 @@ func _on_item_chosen(item: Dictionary) -> void:
 		msg = "Equipped Active [Q]: %s" % result["equipped_active"]
 	elif result.has("transformed"):
 		msg += "  >> STYLE TRANSFORM: %s!" % result["transformed"]
+		vfx.on_style_transform(result["transformed"])
 	run_state.save_meta()
 	_show_toast(msg)
 
@@ -215,7 +279,7 @@ func dump_scene_tree() -> void:
 
 
 func _walk_node(node: Node, depth: int, lines: Array[String], interesting: Array[Dictionary]) -> void:
-	if node == hud_layer or node == overlay:
+	if node == hud_layer or node == overlay or node == vfx:
 		return
 	var indent := "  ".repeat(mini(depth, 16))
 	var scr: Script = node.get_script()
