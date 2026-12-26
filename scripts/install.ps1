@@ -1,7 +1,7 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string]$Game = 'E:\Games\steamapps\common\just volleyball'
+    [string]$Game = 'D:\Games\just-volleyball-mod\sandbox'
 )
 $ErrorActionPreference = 'Stop'
 

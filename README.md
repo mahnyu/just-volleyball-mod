@@ -4,7 +4,8 @@ Personal mod scripts and tooling for *Just Volleyball* (Godot).
 
 ## Local paths
 
-- Game install: `E:\Games\steamapps\common\just volleyball`
+- Game install (kept untouched): `E:\Games\steamapps\common\just volleyball`
+- Modded sandbox copy (gitignored): `D:\Games\just-volleyball-mod\sandbox`
 - Design doc: `docs/roguelike-design.md` (v0.7 — 3v3 Tournament + *ROUNDS* PvP + *Hangtime!* / *Isaac* / *Volleyball Legends*)
 - Mod scripts (tracked): `mods/jv_roguelike/`
 - Installer scripts (tracked): `scripts/install.ps1`, `scripts/uninstall.ps1`

@@ -1,5 +1,6 @@
 ﻿# Decompiled game files and proprietary assets (never commit)
 decompiled/
+sandbox/
 backups/
 tools/
 *.pck
