@@ -5,9 +5,29 @@ Personal mod scripts and tooling for *Just Volleyball* (Godot).
 ## Local paths
 
 - Game install: `E:\Games\steamapps\common\just volleyball`
+- Design doc: `docs/roguelike-design.md` (v0.7 — 3v3 Tournament + *ROUNDS* PvP + *Hangtime!* / *Isaac* / *Volleyball Legends*)
+- Mod scripts (tracked): `mods/jv_roguelike/`
+- Installer scripts (tracked): `scripts/install.ps1`, `scripts/uninstall.ps1`
 - Decompiled project (gitignored): `decompiled/`
 - GDRE Tools (gitignored): `tools/gdre_tools/`
-- Mod scripts (tracked): `mods/`
+
+## Install / Uninstall (`override.cfg`)
+
+```powershell
+# Install (copies mods/jv_roguelike/*.gd to <Game>\JVRLMod and adds [autoload] in override.cfg)
+.\scripts\install.ps1
+
+# Uninstall
+.\scripts\uninstall.ps1
+```
+
+## In-game keys (V1 Inspector & Scaffold)
+
+- **F8:** Dump live scene tree, script properties, and signals to `user://jv_inspector_dump.txt` (and `.json`)
+- **F9:** Toggle draft card overlay preview (3-card *3v3 Tournament* draft with Synergy Tags & mid-run Style Transformations)
+- **F10:** Toggle auto-dump on scene change
+
+Dumps and saves live in `C:\Users\mahnyu\AppData\Roaming\Godot\app_userdata\volleyball\`.
 
 ## Game build & findings
 

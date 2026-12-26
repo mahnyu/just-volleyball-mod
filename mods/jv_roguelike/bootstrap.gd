@@ -1,0 +1,223 @@
+extends Node
+## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
+## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
+
+const MOD_VERSION := "0.1.0"
+const DUMP_TXT := "user://jv_inspector_dump.txt"
+const DUMP_JSON := "user://jv_inspector_dump.json"
+
+const ItemDB = preload("items.gd")
+const RunStateScript = preload("run_state.gd")
+const DraftOverlayScript = preload("draft_overlay.gd")
+
+var run_state
+var overlay: CanvasLayer
+var hud_layer: CanvasLayer
+var status_label: Label
+var auto_dump := false
+var _last_scene_path := ""
+var _dump_count := 0
+
+const INTEREST_KEYWORDS := [
+	"player", "bot", "team", "ball", "score", "match", "set",
+	"net", "court", "serve", "spike", "block", "jump", "game", "rally", "ui", "hud"
+]
+
+
+func _ready() -> void:
+	run_state = RunStateScript.new()
+	run_state.load_meta()
+
+	_build_hud()
+	_build_overlay()
+	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
+	_log("Data dir: %s" % OS.get_user_data_dir())
+	_update_hud()
+
+
+func _process(_delta: float) -> void:
+	var cur := get_tree().current_scene
+	if cur != null:
+		var path := cur.scene_file_path
+		if path != _last_scene_path:
+			_last_scene_path = path
+			_log("Scene changed -> %s (root: %s)" % [path, cur.name])
+			_update_hud()
+			if auto_dump:
+				dump_scene_tree()
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.keycode:
+		KEY_F8:
+			dump_scene_tree()
+		KEY_F9:
+			_toggle_draft_preview()
+		KEY_F10:
+			auto_dump = not auto_dump
+			_show_toast("Auto-dump on scene change: %s" % ("ON" if auto_dump else "OFF"))
+
+
+func _build_hud() -> void:
+	hud_layer = CanvasLayer.new()
+	hud_layer.name = "JVRLHud"
+	hud_layer.layer = 100
+	add_child(hud_layer)
+
+	var panel := PanelContainer.new()
+	panel.position = Vector2(12, 12)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.08, 0.12, 0.72)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", style)
+	hud_layer.add_child(panel)
+
+	status_label = Label.new()
+	status_label.add_theme_font_size_override("font_size", 13)
+	status_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	panel.add_child(status_label)
+
+
+func _build_overlay() -> void:
+	overlay = DraftOverlayScript.new()
+	overlay.name = "JVRLDraftOverlay"
+	overlay.item_chosen.connect(_on_item_chosen)
+	add_child(overlay)
+
+
+func _update_hud(extra: String = "") -> void:
+	if status_label == null:
+		return
+	var style_name: String = run_state.current_style
+	var hearts: int = run_state.hearts
+	var round_num: int = run_state.round_num
+	var text := "JVRL v%s | %s | R%d | %d Hearts | [F8] Dump  [F9] Draft  [F10] Auto" % [
+		MOD_VERSION, style_name, round_num, hearts
+	]
+	if extra != "":
+		text += "\n" + extra
+	status_label.text = text
+
+
+func _show_toast(msg: String) -> void:
+	_log(msg)
+	_update_hud(msg)
+
+
+func _toggle_draft_preview() -> void:
+	if overlay.visible:
+		overlay.hide_draft()
+		return
+	var count := 3
+	var picks: Array = ItemDB.roll_choices(count, run_state.owned_ids)
+	overlay.show_draft(picks, run_state.tag_counts(), "3v3 Tournament — Draft 1 Item (Preview)")
+
+
+func _on_item_chosen(item: Dictionary) -> void:
+	var result: Dictionary = run_state.add_item(item)
+	var msg := "Picked: %s" % item.get("name", "?")
+	if result.has("transformed"):
+		msg += "  >> STYLE TRANSFORM: %s!" % result["transformed"]
+	run_state.save_meta()
+	_show_toast(msg)
+
+
+func dump_scene_tree() -> void:
+	_dump_count += 1
+	var root := get_tree().root
+	var cur := get_tree().current_scene
+	var lines: Array[String] = []
+	var interesting: Array[Dictionary] = []
+
+	lines.append("=== JVRL Scene Dump #%d ===" % _dump_count)
+	lines.append("Timestamp: %s" % Time.get_datetime_string_from_system())
+	lines.append("Current scene: %s" % (cur.scene_file_path if cur else "<none>"))
+	lines.append("Godot: %s" % Engine.get_version_info().get("string", "?"))
+	lines.append("")
+	lines.append("--- FULL TREE (with scripts & groups) ---")
+	_walk_node(root, 0, lines, interesting)
+
+	lines.append("")
+	lines.append("--- INTERESTING NODES (%d) ---" % interesting.size())
+	for entry in interesting:
+		lines.append("[%s] %s (%s)" % [entry["class"], entry["path"], entry["script"]])
+		if entry["props"].size() > 0:
+			lines.append("  props: %s" % ", ".join(entry["props"]))
+		if entry["signals"].size() > 0:
+			lines.append("  signals: %s" % ", ".join(entry["signals"]))
+
+	var txt_file := FileAccess.open(DUMP_TXT, FileAccess.WRITE)
+	if txt_file:
+		txt_file.store_string("\n".join(lines))
+		txt_file.close()
+
+	var json_file := FileAccess.open(DUMP_JSON, FileAccess.WRITE)
+	if json_file:
+		json_file.store_string(JSON.stringify({
+			"dump_id": _dump_count,
+			"timestamp": Time.get_datetime_string_from_system(),
+			"scene": cur.scene_file_path if cur else "",
+			"interesting": interesting
+		}, "\t"))
+		json_file.close()
+
+	_show_toast("Dumped #%d -> %s (%d hook candidates)" % [_dump_count, DUMP_TXT, interesting.size()])
+
+
+func _walk_node(node: Node, depth: int, lines: Array[String], interesting: Array[Dictionary]) -> void:
+	if node == hud_layer or node == overlay:
+		return
+	var indent := "  ".repeat(mini(depth, 16))
+	var scr: Script = node.get_script()
+	var scr_path := scr.resource_path if scr else ""
+	var groups := node.get_groups()
+	var grp_str := (" groups=%s" % str(groups)) if groups.size() > 0 else ""
+	var scr_str := (" script=%s" % scr_path) if scr_path != "" else ""
+	lines.append("%s%s [%s]%s%s" % [indent, node.name, node.get_class(), scr_str, grp_str])
+
+	if _is_interesting(node.name, scr_path):
+		var props: Array[String] = []
+		for p in node.get_property_list():
+			var usage: int = int(p.get("usage", 0))
+			if (usage & PROPERTY_USAGE_SCRIPT_VARIABLE) != 0:
+				var pname: String = str(p.get("name", ""))
+				if not pname.begins_with("_"):
+					var val = node.get(pname)
+					props.append("%s=%s" % [pname, _short_val(val)])
+		var sigs: Array[String] = []
+		for s in node.get_signal_list():
+			var sname: String = str(s.get("name", ""))
+			if scr != null and node.has_signal(sname):
+				sigs.append(sname)
+		interesting.append({
+			"path": str(node.get_path()),
+			"name": str(node.name),
+			"class": node.get_class(),
+			"script": scr_path,
+			"groups": Array(groups),
+			"props": props,
+			"signals": sigs.slice(0, 20)
+		})
+
+	for child in node.get_children():
+		_walk_node(child, depth + 1, lines, interesting)
+
+
+func _is_interesting(node_name: String, scr_path: String) -> bool:
+	var low := (node_name + " " + scr_path).to_lower()
+	for kw in INTEREST_KEYWORDS:
+		if low.contains(kw):
+			return true
+	return false
+
+
+func _short_val(v) -> String:
+	var s := str(v)
+	return s.substr(0, 40) + "..." if s.length() > 43 else s
+
+
+func _log(msg: String) -> void:
+	print("[JVRL] %s" % msg)
