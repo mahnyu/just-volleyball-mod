@@ -515,7 +515,7 @@ func _stop_shake() -> void:
 
 func _build_screen_layers() -> void:
 	var flash_layer := CanvasLayer.new()
-	flash_layer.layer = 90
+	flash_layer.layer = 126  # above debug menu (120) so tests stay visible
 	add_child(flash_layer)
 
 	var gradient := Gradient.new()
@@ -539,7 +539,7 @@ func _build_screen_layers() -> void:
 	flash_layer.add_child(_flash_rect)
 
 	_banner_layer = CanvasLayer.new()
-	_banner_layer.layer = 115
+	_banner_layer.layer = 127
 	add_child(_banner_layer)
 
 	_chip_box = VBoxContainer.new()
@@ -857,7 +857,7 @@ func _shader_mat(code: String, params: Dictionary = {}) -> ShaderMaterial:
 
 func _build_impact_layer() -> void:
 	_screen_layer = CanvasLayer.new()
-	_screen_layer.layer = 92
+	_screen_layer.layer = 128
 	add_child(_screen_layer)
 	_screen_mat = _shader_mat(IMPACT_SHADER)
 	_screen_rect = ColorRect.new()

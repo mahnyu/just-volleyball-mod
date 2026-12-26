@@ -28,6 +28,7 @@ var _items_box: VBoxContainer
 var _actives_info: Label
 var _match_info: Label
 var _tag_label: Label
+var _warn_label: Label
 var _refresh_timer := 0.0
 var _prev_mouse_mode := Input.MOUSE_MODE_VISIBLE
 
@@ -94,6 +95,14 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 16)
 	title.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0))
 	col.add_child(title)
+
+	_warn_label = Label.new()
+	_warn_label.text = "NOT IN A MATCH: ball/player 3D VFX (aura, sigil, lightning, eye trail, ball states) need a live match. Start one first."
+	_warn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_warn_label.add_theme_font_size_override("font_size", 13)
+	_warn_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.2))
+	_warn_label.visible = false
+	col.add_child(_warn_label)
 
 	_status = Label.new()
 	_status.add_theme_font_size_override("font_size", 12)
@@ -296,6 +305,9 @@ func _fmt_vec(v) -> String:
 
 
 func _update_status() -> void:
+	if _warn_label != null:
+		var scene := get_tree().current_scene if get_tree() != null else null
+		_warn_label.visible = scene == null or scene.name != "Main"
 	var hooked := false
 	var team := 0
 	var ball: Node = null
@@ -453,8 +465,7 @@ func _on_fire_active() -> void:
 	if run_state == null or hook_engine == null:
 		_toast("Hook engine unavailable")
 		return
-	if run_state.active_charge < 100.0:
-		run_state.active_charge = 100.0
+	run_state.active_charge = 100.0  # always top up so repeated tests work
 	var msg: String = hook_engine.trigger_active_ability()
 	_toast(msg if msg != "" else "Active fired")
 
