@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JVRLMod UI &amp; VFX Mockups</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--background,#0f1115);color:var(--foreground,#e8e8ee);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+.page{padding:20px}
+h1{margin:0 0 4px;font-size:20px}
+.sub{color:var(--muted-foreground,#8b8fa0);margin:0 0 16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+button{font:inherit;cursor:pointer;color:inherit}
+.tab,.chipbtn{background:var(--card,#181b22);border:1px solid var(--border,#2a2e3a);border-radius:var(--radius,8px);padding:6px 12px}
+.tab[aria-selected=true],.chipbtn.on{border-color:#7c5cff;background:#7c5cff33}
+.panel{display:none}.panel.on{display:block}
+.note{color:var(--muted-foreground,#8b8fa0);font-size:12px;margin:8px 0 0}
+.frame{position:relative;overflow:hidden;padding:20px;border-radius:var(--radius,8px);border:1px solid var(--border,#2a2e3a);background:radial-gradient(120% 90% at 50% 0,#1a1440,#07060f 70%);color:#eef}
+.row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;padding-top:10px}
+.card{--c:#4ade80;--g:#4ade8066;text-align:left;position:relative;overflow:hidden;padding:14px;min-height:190px;border-radius:12px;background:linear-gradient(160deg,#151a2a,#0a0c16);border:2px solid var(--c);box-shadow:0 0 12px var(--g);transition:transform .18s,box-shadow .18s;animation:float 4s ease-in-out infinite;display:flex;flex-direction:column;gap:6px;color:#eef}
+.card:hover{transform:translateY(-10px) scale(1.04);box-shadow:0 0 30px var(--c),0 12px 30px #000a;animation-play-state:paused}
+.card::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,#fff3 50%,transparent 60%) 150% 0/200% 100% no-repeat;pointer-events:none;transition:background-position .6s}
+.card:hover::after{background-position:-50% 0}
+.card.picked{animation:pick .6s forwards}
+.card.dim{opacity:.25;filter:grayscale(1);pointer-events:none}
+@keyframes float{50%{transform:translateY(-4px)}}
+@keyframes pick{50%{transform:scale(1.12);box-shadow:0 0 60px var(--c)}100%{transform:scale(1.05);box-shadow:0 0 40px var(--c)}}
+@keyframes pulse{50%{box-shadow:0 0 28px var(--c)}}
+.rar{font-size:10px;letter-spacing:.2em;font-weight:800;color:var(--c);text-transform:uppercase}
+.nm{font-size:16px;font-weight:800}.ds{font-size:12px;color:#b9bdd6;flex:1}
+.chip{align-self:flex-start;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid var(--c);background:#0006}
+.common{--c:#c9f7d6;--g:#4ade8077}.rare{--c:#22d3ee;--g:#22d3ee66}
+.legendary{--c:#fbbf24;--g:#fbbf2477}
+.godly{--c:#d946ef;--g:#a855f799;background:linear-gradient(160deg,#2a0f3a,#0a0c16)}
+.secret{--c:#ef2b4f;--g:#ef2b4f99;background:linear-gradient(160deg,#35090f,#0a0c16);outline:1px solid #fbbf24;outline-offset:-6px}
+.legendary,.godly,.secret{animation:float 4s ease-in-out infinite,pulse 2.4s ease-in-out infinite}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.tagbar{font-size:12px;padding:4px 10px;border-radius:6px;background:#ffffff14;border:1px solid #ffffff22}
+.tagbar.max{border-color:#fbbf24;color:#fde68a}
+.banner{position:absolute;left:0;right:0;top:40%;transform:translateX(-120%);padding:16px 24px;background:linear-gradient(90deg,#1b0a4a,#7c3aed 50%,#1b0a4a);border-block:2px solid #c4b5fd;text-align:center;font-weight:900;font-size:22px;letter-spacing:.12em;text-shadow:0 0 14px #a78bfa;pointer-events:none;z-index:5;opacity:0}
+.banner small{display:block;font-size:11px;letter-spacing:.3em;opacity:.8}
+.banner.go{animation:slide 2.4s cubic-bezier(.2,.8,.2,1)}
+@keyframes slide{0%{transform:translateX(-120%);opacity:1}20%,75%{transform:translateX(0);opacity:1}100%{transform:translateX(120%);opacity:0}}
+.hud{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border-radius:99px;background:#0a0c16bb;border:1px solid #ffffff2a;font-weight:700;font-size:13px;flex-wrap:wrap}
+.hud i{color:#ef4a6a;font-style:normal}.sep{opacity:.3}
+.bar{width:110px;height:10px;border-radius:5px;background:#ffffff1c;overflow:hidden;border:1px solid #ffffff33}
+.bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#d946ef);transition:width .15s}
+.bar.ready b{background:linear-gradient(90deg,#fbbf24,#fff3a0);animation:rdy .8s infinite alternate;box-shadow:0 0 12px #fbbf24}
+@keyframes rdy{to{filter:brightness(1.6)}}
+.stage{position:relative;height:300px;border-radius:8px;overflow:hidden;background:#05040c}
+.vfx{visibility:hidden;position:absolute;inset:0}.vfx.on{visibility:visible}
+.vfx svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{position:absolute;left:12px;bottom:10px;font-size:12px;letter-spacing:.15em;font-weight:800;text-transform:uppercase}
+.speed{stroke-width:2;animation:sp .5s linear infinite}
+@keyframes sp{from{stroke-dashoffset:0}to{stroke-dashoffset:-70}}
+.ring{transform-box:fill-box;transform-origin:center;animation:ring 1.4s ease-out infinite}
+@keyframes ring{from{transform:scale(.1);opacity:1}to{transform:scale(2.2);opacity:0}}
+.spin{transform-box:fill-box;transform-origin:center;animation:rot 8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.flick{animation:fl .4s steps(2) infinite}@keyframes fl{50%{opacity:.25}}
+.flash{animation:fa 1.6s infinite}@keyframes fa{0%,8%{opacity:1}14%,100%{opacity:0}}
+.aura{transform-box:fill-box;transform-origin:50% 100%;animation:au 1.2s ease-in-out infinite alternate}
+@keyframes au{to{transform:scaleY(1.15) scaleX(.94);opacity:.6}}
+.draw{stroke-dasharray:700;animation:dr 2s ease-out infinite}@keyframes dr{from{stroke-dashoffset:700}60%,100%{stroke-dashoffset:0}}
+.ladder{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px}
+.step{padding:14px;border-radius:10px;background:#12152288;border:1px solid #ffffff2a;position:relative;--c:#22d3ee}
+.step b{display:block;font-size:11px;letter-spacing:.2em;color:#a78bfa}
+.step h3{margin:4px 0;font-size:15px}.step span{font-size:12px;color:#b9bdd6}
+.step em{display:inline-block;margin-top:6px;font-style:normal;font-size:11px;padding:2px 8px;border-radius:99px;background:#7c3aed55;border:1px solid #a78bfa}
+.step.boss{--c:#ef2b4f;border-color:#ef2b4f;box-shadow:0 0 22px #ef2b4f77;background:linear-gradient(160deg,#35090f,#0a0c16)}
+.step.boss em{background:#ef2b4f55;border-color:#fbbf24}
+.step.cur{border-color:#22d3ee;box-shadow:0 0 18px #22d3ee66;animation:pulse 2s infinite}
+.step:not(:last-child)::after{content:"\2192";position:absolute;right:-15px;top:50%;color:#a78bfa;font-weight:900}
+.evo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.evo span{padding:5px 12px;border-radius:99px;font-size:12px;font-weight:800;border:1px solid #fff4;background:#ffffff10}
+.evo .e1{border-color:#c9f7d6}.evo .e2{border-color:#22d3ee;box-shadow:0 0 10px #22d3ee66}.evo .e3{border-color:#fbbf24;box-shadow:0 0 12px #fbbf2488}.evo .e4{border-color:#a855f7;box-shadow:0 0 14px #a855f799;background:#4c1d9555}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body><div class="page">
+<h1>Just Volleyball Roguelike &mdash; UI &amp; VFX Mockups</h1>
+<p class="sub">JVRLMod &middot; Volleyball Legends rarity &times; Blue Lock ego &times; Solo Leveling shadow &times; ROUNDS drafts. Mockups only, not final art.</p>
+<div class="tabs" role="tablist">
+<button class="tab" data-p="draft" aria-selected="true">Draft</button>
+<button class="tab" data-p="hud" aria-selected="false">HUD + [Q]</button>
+<button class="tab" data-p="vfx" aria-selected="false">VFX</button>
+<button class="tab" data-p="ladder" aria-selected="false">Bracket</button></div>
+
+<section class="panel on" id="p-draft"><div class="frame">
+<div class="row"><button class="chipbtn on" data-mode="t">3v3 Tournament Draft (1 of 3)</button><button class="chipbtn" data-mode="r">ROUNDS Catch-Up Draft (1 of 5)</button><button class="chipbtn" id="reset">Reset</button></div>
+<div class="cards" id="cards"></div>
+<div class="tags" id="tags"></div>
+<div class="banner" id="banner"><small>MID-RUN STYLE TRANSFORMATION</small><span id="bt"></span></div>
+</div><p class="note">Click a card to pick it. Reaching a 3/3 tag flashes the transformation banner. Start: Spike 2/3, Block 2/3, Set 0/3.</p></section>
+
+<section class="panel" id="p-hud"><div class="frame">
+<div class="hud"><span>3v3 Tourney</span><span class="sep">|</span><span>Sky King</span><span class="sep">|</span><span>R3</span><span class="sep">|</span><span><i>&hearts;&hearts;&hearts;</i> 3&hearts;</span><span class="sep">|</span><span>[Q] Curve Spike <span id="pct">0%</span></span><div class="bar" id="bar"><b></b></div></div>
+<div class="row" style="margin-top:24px"><button class="chipbtn on" data-hs="charge">Charging</button><button class="chipbtn" data-hs="ready">READY 100%</button><button class="chipbtn" data-hs="fire">Triggered</button></div>
+</div><p class="note">Compact top-left translucent pill. Ready glows gold; trigger drains the bar.</p></section>
+
+<section class="panel" id="p-vfx"><div class="frame">
+<div class="row" id="vsw"></div>
+<div class="stage" id="stage"></div>
+</div><p class="note">Six signature moments from docs/vfx-references.md as CSS/SVG stand-ins for the Godot shaders.</p></section>
+
+<section class="panel" id="p-ladder"><div class="frame">
+<div class="ladder">
+<div class="step"><b>R1</b><h3>Rookies</h3><span>First to 5</span><br><em>FT5</em></div>
+<div class="step"><b>R2</b><h3>Club Squad</h3><span>First to 5</span><br><em>FT5</em></div>
+<div class="step cur"><b>R3 &middot; YOU ARE HERE</b><h3>Varsity</h3><span>Evo Check</span><br><em>FT7 &middot; Evo Check</em></div>
+<div class="step"><b>R4</b><h3>Semifinals</h3><span>Devil Deal / Limit Break</span><br><em>FT7 &middot; Devil Deal</em></div>
+<div class="step boss"><b>R5</b><h3>Champions Boss</h3><span>Final</span><br><em>FT11</em></div></div>
+<div class="evo"><span class="e1">Rookie</span>&rarr;<span class="e2">Sky King</span>&rarr;<span class="e3">Timeskip Ace</span>&rarr;<span class="e4">Shadow Monarch</span></div>
+</div><p class="note">Style Evolution strip: tier upgrades at Evo Check milestones.</p></section>
+</div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+$$('.tab').forEach(t=>t.onclick=()=>{$$('.tab').forEach(x=>x.setAttribute('aria-selected',x==t));$$('.panel').forEach(p=>p.classList.toggle('on',p.id=='p-'+t.dataset.p))});
+const C=[['common','Common','Clean Toss','+10% set accuracy','Set'],['rare','Rare','Hawk Eyes','Block reads ball earlier','Block'],['legendary','Legendary','Meteor Spike','[Q] blazing spike','Spike'],['godly','Godly','Zero-G Set','Ball floats, +2 set','Set'],['secret','Secret','Shadow Monarch','Devil pact: +power, -1 heart','Spike']];
+const FORM={Spike:'SKY KING',Block:'IRON PILLAR!',Set:'ZERO-G CONDUCTOR'};
+let mode='t',prog,done;
+function init(){prog={Spike:2,Block:2,Set:0};done=false;render()}
+function render(){
+ const c=$('#cards');c.innerHTML='';
+ const list=mode=='t'?[C[1],C[2],C[3]]:C;
+ list.forEach(d=>{const b=document.createElement('button');b.className='card '+d[0];
+  b.innerHTML='<span class="rar">'+d[1]+'</span><span class="nm">'+d[2]+'</span><span class="ds">'+d[3]+'</span><span class="chip">#'+d[4]+' '+prog[d[4]]+'/3</span>';
+  b.onclick=()=>pick(b,d);c.appendChild(b)});
+ tags()}
+function tags(){$('#tags').innerHTML=Object.entries(prog).map(([k,v])=>'<span class="tagbar'+(v>=3?' max':'')+'">#'+k+' '+v+'/3'+(v>=3?' \u2192 '+FORM[k]:'')+'</span>').join('')}
+function pick(b,d){if(done)return;done=true;$$('.card').forEach(x=>x!=b&&x.classList.add('dim'));b.classList.add('picked');
+ const k=d[4];prog[k]=Math.min(3,prog[k]+1);tags();
+ if(prog[k]==3){$('#bt').textContent=FORM[k];const n=$('#banner');n.classList.remove('go');void n.offsetWidth;n.classList.add('go')}}
+$$('[data-mode]').forEach(x=>x.onclick=()=>{mode=x.dataset.mode;$$('[data-mode]').forEach(y=>y.classList.toggle('on',y==x));init()});
+$('#reset').onclick=init;init();
+let pc=0,ti;
+function hud(){const bar=$('#bar');bar.classList.toggle('ready',pc>=100);bar.firstChild.style.width=pc+'%';$('#pct').textContent=pc>=100?'READY 100%':pc+'%'}
+function setHs(s){clearInterval(ti);$$('[data-hs]').forEach(y=>y.classList.toggle('on',y.dataset.hs==s));
+ if(s=='charge'){pc=0;ti=setInterval(()=>{pc=pc>=100?0:Math.min(100,pc+4);hud()},150)}
+ if(s=='ready')pc=100;
+ if(s=='fire'){pc=100;hud();setTimeout(()=>{ti=setInterval(()=>{pc=Math.max(0,pc-10);hud();if(!pc)clearInterval(ti)},40)},300)}
+ hud()}
+$$('[data-hs]').forEach(x=>x.onclick=()=>setHs(x.dataset.hs));setHs('charge');
+const D='<defs><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+const sp=(n,col)=>Array.from({length:n},(_,i)=>'<line class="speed" stroke="'+col+'" style="animation-delay:'+(-i*.07)+'s" stroke-dasharray="30 40" x1="'+(20+i*45)+'" y1="0" x2="'+(200+i*45)+'" y2="300" opacity=".6"/>').join('');
+const V=[
+['Meteor Spike','#ff7a3c','<rect width="600" height="300" fill="#12060a"/>'+sp(14,'#ffb36a')+'<path d="M40 20 L330 200" stroke="#ff4a1c" stroke-width="26" stroke-linecap="round" opacity=".5" filter="url(#gl)" class="flick"/><path d="M40 20 L330 200" stroke="#ffd08a" stroke-width="8" stroke-linecap="round"/><circle cx="340" cy="206" r="22" fill="#fff" filter="url(#gl)"/><ellipse class="ring" cx="340" cy="250" rx="120" ry="30" fill="none" stroke="#ff7a3c" stroke-width="4"/><ellipse class="ring" style="animation-delay:.4s" cx="340" cy="250" rx="120" ry="30" fill="none" stroke="#ffd08a" stroke-width="2"/>'],
+['Curve Spike','#22d3ee','<rect width="600" height="300" fill="#06101a"/><path class="draw" d="M30 250 C200 -40 380 340 570 60" stroke="#22d3ee" stroke-width="14" fill="none" stroke-linecap="round" filter="url(#gl)"/><path class="draw" d="M30 250 C200 -40 380 340 570 60" stroke="#e879f9" stroke-width="4" fill="none" style="animation-delay:.1s"/><circle r="14" fill="#fff" filter="url(#gl)"><animateMotion dur="2s" repeatCount="indefinite" path="M30 250 C200 -40 380 340 570 60"/></circle>'],
+['Zero-G Set','#fbbf24','<rect width="600" height="300" fill="#0d0a03"/><g class="spin"><ellipse cx="300" cy="235" rx="150" ry="36" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 8"/></g><ellipse cx="300" cy="235" rx="90" ry="20" fill="#fbbf2433" class="flick"/><ellipse class="ring" cx="300" cy="90" rx="70" ry="14" fill="none" stroke="#fde68a" stroke-width="3" filter="url(#gl)"/><ellipse cx="300" cy="90" rx="60" ry="12" fill="none" stroke="#fbbf24" stroke-width="3" filter="url(#gl)"/><circle cx="300" cy="140" r="20" fill="#fff6d0" filter="url(#gl)"><animate attributeName="cy" values="150;130;150" dur="2.5s" repeatCount="indefinite"/></circle>'],
+['Block Breaker','#ef2b4f','<rect width="600" height="300" fill="#000"/><path d="M300 0 L270 90 L330 120 L280 200 L320 300" stroke="#c4b5fd" stroke-width="5" fill="none" filter="url(#gl)" class="flick"/><path d="M0 60 L120 90 L200 50 L300 130" stroke="#ef2b4f" stroke-width="4" fill="none" class="flick"/><path d="M600 220 L480 190 L400 240 L300 160" stroke="#ef2b4f" stroke-width="4" fill="none" class="flick" style="animation-delay:.2s"/><circle cx="300" cy="140" r="30" fill="#ef2b4f" filter="url(#gl)"/><rect width="600" height="300" fill="#fff" class="flash"/>'],
+['Rally Fever','#fbbf24','<rect width="600" height="300" fill="#100c02"/><g class="spin"><circle cx="300" cy="150" r="100" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 10"/><circle cx="300" cy="150" r="70" fill="none" stroke="#fde68a" stroke-width="3"/><path d="M300 80 L330 150 L300 220 L270 150Z M230 150 L300 120 L370 150 L300 180Z" fill="none" stroke="#fbbf24"/></g><path class="aura" d="M220 280 C200 180 260 140 300 60 C340 140 400 180 380 280Z" fill="#fbbf2455" filter="url(#gl)"/><text x="300" y="285" fill="#fde68a" font-size="22" font-weight="900" text-anchor="middle" letter-spacing="6">RALLY x7</text><ellipse class="ring" cx="300" cy="250" rx="140" ry="24" fill="none" stroke="#fbbf24" stroke-width="3"/>'],
+['Sky King / Timeskip Ace','#a78bfa','<rect width="600" height="300" fill="#07041a"/><path class="aura" d="M230 290 C180 200 240 150 270 70 C290 140 330 110 340 60 C380 150 430 200 370 290Z" fill="#5b21b6aa" filter="url(#gl)"/><path class="aura" style="animation-delay:-.5s" d="M260 290 C240 220 280 180 300 110 C320 180 360 220 340 290Z" fill="#000"/><g class="flick"><path d="M268 150 L240 120 L170 100" stroke="#c4b5fd" stroke-width="4" fill="none" filter="url(#gl)"/><path d="M332 150 L360 120 L430 100" stroke="#c4b5fd" stroke-width="4" fill="none" filter="url(#gl)"/></g><circle cx="272" cy="152" r="5" fill="#fff" filter="url(#gl)"/><circle cx="328" cy="152" r="5" fill="#fff" filter="url(#gl)"/><rect y="20" width="600" height="44" fill="#4c1d95" opacity=".9"><animate attributeName="x" values="-600;0;0;600" keyTimes="0;.2;.8;1" dur="3s" repeatCount="indefinite"/></rect><text y="50" fill="#fff" font-size="22" font-weight="900" letter-spacing="8" text-anchor="middle">SKY KING / TIMESKIP ACE<animate attributeName="x" values="-300;300;300;900" keyTimes="0;.2;.8;1" dur="3s" repeatCount="indefinite"/></text>']];
+const sw=$('#vsw'),st=$('#stage');
+V.forEach((v,i)=>{const b=document.createElement('button');b.className='chipbtn'+(i?'':' on');b.textContent=v[0];b.onclick=()=>{$$('#vsw .chipbtn').forEach(x=>x.classList.toggle('on',x==b));$$('.vfx').forEach((x,j)=>x.classList.toggle('on',j==i))};sw.appendChild(b);
+ const d=document.createElement('div');d.className='vfx'+(i?'':' on');d.innerHTML='<svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice">'+D+v[2]+'</svg><div class="cap" style="color:'+v[1]+'">'+v[0]+'</div>';st.appendChild(d)});
+</script></body></html>
