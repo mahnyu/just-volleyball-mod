@@ -82,10 +82,14 @@ func _input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_Q:
+			var focus := get_viewport().gui_get_focus_owner()
+			_log("KEY_Q pressed (overlay=%s, debug_menu=%s, focus=%s)" % [
+				str(overlay.visible), str(debug_menu != null and debug_menu.visible), str(focus)])
 			if not overlay.visible:
 				var msg: String = hook_engine.trigger_active_ability()
 				if msg != "":
 					_show_toast(msg)
+				get_viewport().set_input_as_handled()
 		KEY_F7:
 			var m: String = run_state.toggle_mode()
 			_show_toast("Mode switched -> %s" % ("3v3 Tournament" if m == "tournament_3v3" else "ROUNDS PvP"))

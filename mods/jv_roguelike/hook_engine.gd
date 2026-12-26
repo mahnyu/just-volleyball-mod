@@ -38,6 +38,18 @@ var _zero_g_pending := false
 var _zero_g_timer := 0.0
 var _powered_color := Color.WHITE
 var _powered_strength := 0.0
+var _pending_apply := {}  ## post-hit values re-asserted for a few physics frames
+var _boom_frames := 0
+var _boom_vy := 0.0
+var _sprint_log_t := 0.0
+var _signal_strikes := 0
+
+
+func _ready() -> void:
+	# Run AFTER ball.gd / player.gd each frame so our writes are not overwritten
+	# by their own physics step (autoload nodes otherwise run before the scene).
+	process_priority = 1000
+	process_physics_priority = 1000
 
 
 func _process(delta: float) -> void:
@@ -59,8 +71,18 @@ func _process(delta: float) -> void:
 	if main_node == null or not is_instance_valid(main_node):
 		return
 
+	_poll_strike()
 	_poll_scores()
 	_tick_passives(delta)
+
+
+func _physics_process(delta: float) -> void:
+	if main_node == null or not is_instance_valid(main_node):
+		return
+	_poll_strike()
+	_reassert_pending()
+	_tick_boom_jump()
+	_tick_sprint_burst(delta)
 
 
 func _ensure_attached() -> void:
@@ -85,18 +107,15 @@ func _ensure_attached() -> void:
 	if hud_node == null or not is_instance_valid(hud_node):
 		hud_node = main_node.get_node_or_null("UiLayer/Hud")
 	if local_player == null or not is_instance_valid(local_player):
-		var found_player = main_node.get("player")
-		if not is_instance_valid(found_player):
-			found_player = main_node.get_node_or_null("Player")
-		local_player = found_player
+		local_player = _find_local_player()
 
 	_refresh_team_players()
 
 	if ball_node != null and is_instance_valid(ball_node) and _connected_ball != ball_node:
 		_connected_ball = ball_node
 		_default_dive_g = float(ball_node.get("dive_g")) if ball_node.get("dive_g") != null else 1.0
-		if ball_node.has_signal("struck") and not ball_node.is_connected("struck", _on_ball_struck):
-			ball_node.connect("struck", _on_ball_struck)
+		_last_strike_seq = int(ball_node.get("strike_seq")) if ball_node.get("strike_seq") != null else 0
+		_connect_struck(ball_node)
 		if ball_node.has_signal("bounced") and not ball_node.is_connected("bounced", _on_ball_bounced):
 			ball_node.connect("bounced", _on_ball_bounced)
 		if ball_node.has_signal("net_hit") and not ball_node.is_connected("net_hit", _on_ball_net_hit):
@@ -167,14 +186,101 @@ func _tick_passives(_delta: float) -> void:
 				p.velocity.y *= 0.88
 
 
-func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
+
+## strike_seq polling is the primary trigger; the `struck` signal is only a hint.
+## unbind(n) makes the callback immune to the signal's real argument count.
+func _connect_struck(ball: Node) -> void:
+	if not ball.has_signal("struck"):
+		return
+	var argc := 0
+	for sig in ball.get_signal_list():
+		if sig["name"] == "struck":
+			argc = (sig["args"] as Array).size()
+			break
+	var cb := Callable(self, "_on_struck_signal")
+	if argc > 0:
+		cb = cb.unbind(argc)
+	if not ball.is_connected("struck", cb):
+		ball.connect("struck", cb)
+	_log_line("ball.struck connected (args=%d)" % argc)
+
+
+func _on_struck_signal() -> void:
+	_signal_strikes += 1
+	_poll_strike()
+
+
+func _log_line(msg: String) -> void:
+	print("[JVRL] %s" % msg)
+
+
+func _find_local_player() -> Node:
+	var p = main_node.get("player")
+	if p is Node and is_instance_valid(p) and p.get("team_side") != null and not bool(p.get("is_bot")):
+		return p
+	var best: Node = null
+	for c in _all_players():
+		if not bool(c.get("is_bot")) and not bool(c.get("vacant")):
+			best = c
+			break
+	if best != null:
+		return best
+	if p is Node and is_instance_valid(p):
+		return p
+	return main_node.get_node_or_null("Player")
+
+
+func _all_players() -> Array:
+	var out: Array = []
+	for c in main_node.find_children("*", "CharacterBody3D", true, false):
+		if c.get("team_side") != null and c.get("is_bot") != null:
+			out.append(c)
+	return out
+
+
+## hit_by / strike_source may be Node, NodePath, int instance id or null.
+func _resolve_actor(v) -> Node:
+	if v is Node:
+		return v if is_instance_valid(v) else null
+	if v is NodePath and main_node != null:
+		var n := main_node.get_node_or_null(v)
+		if n == null:
+			n = get_tree().root.get_node_or_null(v)
+		return n
+	if v is int or v is float:
+		var o = instance_from_id(int(v))
+		return o if o is Node else null
+	return null
+
+
+func _nearest_player_to_ball() -> Node:
+	var best: Node = null
+	var bd := INF
+	var bp: Vector3 = ball_node.global_position if ball_node is Node3D else Vector3.ZERO
+	for c in _all_players():
+		if bool(c.get("vacant")):
+			continue
+		var d: float = (c as Node3D).global_position.distance_to(bp)
+		if d < bd:
+			bd = d
+			best = c
+	return best
+
+
+func _poll_strike() -> void:
 	if ball_node == null or not is_instance_valid(ball_node) or run_state == null:
 		return
 	var raw_seq = ball_node.get("strike_seq")
-	if raw_seq != null:
-		if int(raw_seq) == _last_strike_seq:
-			return
-		_last_strike_seq = int(raw_seq)
+	if raw_seq == null:
+		return
+	var seq := int(raw_seq)
+	if seq == _last_strike_seq:
+		return
+	_last_strike_seq = seq
+	_handle_strike(seq)
+
+
+func _handle_strike(seq: int) -> void:
 
 	# Any new contact (either side) ends the previous shot's visuals and Zero-G gravity.
 	_reset_zero_g()
@@ -182,19 +288,29 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 	_powered_strength = 0.0
 	ball_state_changed.emit("normal")
 
-	var hitter = ball_node.get("hit_by")
+	var hitter: Node = _resolve_actor(ball_node.get("hit_by"))
 	if hitter == null:
-		hitter = ball_node.get("strike_source")
-	if not is_instance_valid(hitter) or not (hitter is Node):
-		return
+		hitter = _resolve_actor(ball_node.get("strike_source"))
+	var guessed := false
+	if hitter == null:
+		hitter = _nearest_player_to_ball()
+		guessed = true
 
+	if local_player == null or not is_instance_valid(local_player):
+		local_player = _find_local_player()
 	var my_side := 1
 	if local_player != null and is_instance_valid(local_player) and local_player.get("team_side") != null:
 		my_side = int(local_player.get("team_side"))
-	if hitter.get("team_side") == null or int(hitter.get("team_side")) != my_side:
+	var hitter_side = hitter.get("team_side") if hitter != null else null
+	var is_me: bool = hitter != null and hitter == local_player
+	var log_vel = ball_node.get("vel")
+	_log_line("strike seq=%d hit_by=%s hitter_side=%s my_side=%d touches=%s is_me=%s vel=%s%s armed=%s" % [
+		seq, str(hitter.name) if hitter != null else "null", str(hitter_side), my_side,
+		str(hitter.get("team_touches")) if hitter != null else "?", str(is_me), str(log_vel),
+		" (guessed nearest)" if guessed else "", _active_armed])
+	if hitter == null or hitter_side == null or int(hitter_side) != my_side:
 		return
 
-	var is_me: bool = (hitter == local_player)
 	var is_bot := bool(hitter.get("is_bot"))
 	var touches := int(hitter.get("team_touches")) if hitter.get("team_touches") != null else 0
 	var dig_w := float(ball_node.get("dig_weight")) if ball_node.get("dig_weight") != null else 0.0
@@ -259,11 +375,16 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 	elif is_me and run_state.current_style == "Server Specialist" and hitter.get("serving") == true:
 		mult *= 1.22
 
+	var before_vel: Vector3 = vel
+	var before_curve = ball_node.get("curve")
+	var before_dive_g = ball_node.get("dive_g")
+	var active_applied := false
 	# Armed Active Abilities (Volleyball Legends-inspired)
 	if is_me and _active_armed == "curve_spike":
 		var dir := -1.0 if vel.x >= 0.0 else 1.0
 		ball_node.set("curve", dir * 4.5)
 		_active_armed = ""
+		active_applied = true
 		notes.append("CURVE SPIKE!")
 		state = "curve"
 		fx_label = "CURVE SPIKE!"
@@ -274,6 +395,7 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 		_zero_g_pending = true
 		_zero_g_timer = 5.0
 		_active_armed = ""
+		active_applied = true
 		notes.append("ZERO-G SET!")
 		state = "zero_g"
 		fx_label = "ZERO-G SET!"
@@ -282,6 +404,7 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 	elif is_me and _active_armed == "block_breaker":
 		mult *= 1.45
 		_active_armed = ""
+		active_applied = true
 		notes.append("BLOCK BREAKER!")
 		state = "block_breaker"
 		fx_label = "BLOCK BREAKER!"
@@ -307,6 +430,17 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 	elif meteor:
 		ball_node.set("vel", vel)
 
+	_pending_apply = {
+		"seq": seq, "frames": 3,
+		"vel": ball_node.get("vel"),
+		"curve": ball_node.get("curve"),
+		"dive_g": ball_node.get("dive_g"),
+	}
+	if active_applied or meteor:
+		_log_line("ACTIVE APPLIED vel %s -> %s | curve %s -> %s | dive_g %s -> %s" % [
+			str(before_vel), str(ball_node.get("vel")), str(before_curve), str(ball_node.get("curve")),
+			str(before_dive_g), str(ball_node.get("dive_g"))])
+
 	if countered:
 		if fx_strength <= 0.0:
 			fx_color = Color(1.0, 0.55, 0.15)
@@ -325,6 +459,61 @@ func _on_ball_struck(_a = null, _b = null, _c = null) -> void:
 
 	if notes.size() > 0:
 		emit_signal("status_event", " | ".join(notes))
+
+
+## ball.gd may write vel/curve/dive_g again on its own hit frame; re-assert for a few frames.
+func _reassert_pending() -> void:
+	if _pending_apply.is_empty():
+		return
+	if ball_node == null or not is_instance_valid(ball_node) \
+			or int(ball_node.get("strike_seq")) != int(_pending_apply["seq"]):
+		_pending_apply = {}
+		return
+	var f := int(_pending_apply["frames"]) - 1
+	var want_vel = _pending_apply["vel"]
+	var cur_vel = ball_node.get("vel")
+	if want_vel is Vector3 and cur_vel is Vector3:
+		# Only restore when ball.gd clearly reset speed (physics gravity changes vel slowly).
+		if (cur_vel as Vector3).length() < (want_vel as Vector3).length() * 0.8:
+			_log_line("REASSERT vel %s -> %s" % [str(cur_vel), str(want_vel)])
+			ball_node.set("vel", want_vel)
+	for k in ["curve", "dive_g"]:
+		var cur = ball_node.get(k)
+		var want = _pending_apply[k]
+		if cur != null and want != null and not is_equal_approx(float(cur), float(want)):
+			_log_line("REASSERT %s %s -> %s" % [k, str(cur), str(want)])
+			ball_node.set(k, want)
+	if f <= 0:
+		_pending_apply = {}
+	else:
+		_pending_apply["frames"] = f
+
+
+func _tick_boom_jump() -> void:
+	if _boom_frames <= 0:
+		return
+	_boom_frames -= 1
+	if local_player is CharacterBody3D and is_instance_valid(local_player):
+		var lp := local_player as CharacterBody3D
+		if lp.velocity.y < _boom_vy and _boom_frames > 0:
+			lp.velocity.y = _boom_vy
+		if _boom_frames == 0:
+			_log_line("BOOM JUMP settled vel.y=%.2f cap=%s" % [lp.velocity.y, str(lp.get("jump_charge_cap"))])
+
+
+func _tick_sprint_burst(delta: float) -> void:
+	if _active_armed != "sprint_burst" or not (local_player is CharacterBody3D) or not is_instance_valid(local_player):
+		return
+	var lp := local_player as CharacterBody3D
+	var h := Vector2(lp.velocity.x, lp.velocity.z)
+	var spd := h.length()
+	if spd > 0.5 and spd < 16.0:
+		lp.velocity.x *= 1.30
+		lp.velocity.z *= 1.30
+	_sprint_log_t -= delta
+	if _sprint_log_t <= 0.0:
+		_sprint_log_t = 0.5
+		_log_line("SPRINT BURST hspeed %.2f -> %.2f" % [spd, Vector2(lp.velocity.x, lp.velocity.z).length()])
 
 
 func _on_ball_bounced(_a = null, _b = null) -> void:
@@ -355,19 +544,33 @@ func trigger_active_ability() -> String:
 		return "Active not ready (%d%%)" % int(run_state.active_charge)
 
 	var ability: String = run_state.active_ability_id
+	_log_line("trigger_active_ability id=%s in_match=%s ball=%s" % [ability, str(main_node != null), str(ball_node != null)])
 	run_state.active_charge = 0.0
 	_announce_active(ability)
 
 	match ability:
 		"boom_jump":
+			if local_player == null or not is_instance_valid(local_player):
+				local_player = _find_local_player()
 			if local_player != null and is_instance_valid(local_player):
+				var cap_before = local_player.get("jump_charge_cap")
 				local_player.set("jump_charge_cap", 1.55)
 				if local_player is CharacterBody3D:
-					local_player.velocity.y = maxf(local_player.velocity.y, 10.5)
+					var vy_before: float = local_player.velocity.y
+					_boom_vy = maxf(vy_before, 10.5)
+					local_player.velocity.y = _boom_vy
+					_boom_frames = 4
+					_log_line("BOOM JUMP vel.y %.2f -> %.2f | jump_charge_cap %s -> %s" % [
+						vy_before, local_player.velocity.y, str(cap_before), str(local_player.get("jump_charge_cap"))])
+			else:
+				_log_line("BOOM JUMP: no local player found")
 			_active_timer = 2.0
 			_active_armed = "boom_jump"
 			return "BOOM JUMP!"
 		"sprint_burst":
+			if local_player == null or not is_instance_valid(local_player):
+				local_player = _find_local_player()
+			_log_line("SPRINT BURST armed (local_player=%s)" % (str(local_player.name) if local_player != null else "null"))
 			_active_timer = 4.0
 			_active_armed = "sprint_burst"
 			return "SPRINT BURST! (unlimited stamina 4s)"

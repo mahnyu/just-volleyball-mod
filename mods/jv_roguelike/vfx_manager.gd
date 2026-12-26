@@ -1161,7 +1161,9 @@ func slash_arc(pos: Vector3, color: Color, ball_vel: Vector3 = Vector3.ZERO, siz
 # --- Eye trails -----------------------------------------------------------------
 
 func _head_pos(target: Node3D) -> Vector3:
-	var skel = target.get_meta("jvrl_skel", null)
+	var skel = null
+	if target.has_meta("jvrl_skel"):
+		skel = target.get_meta("jvrl_skel")
 	if skel == null or not is_instance_valid(skel):
 		skel = null
 		for s in target.find_children("*", "Skeleton3D", true, false):
