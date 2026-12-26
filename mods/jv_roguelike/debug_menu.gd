@@ -511,9 +511,9 @@ func _on_fire_active() -> void:
 # --- Showcase + presets ------------------------------------------------------------
 
 const PRESETS := {
-	"Sky King": {"items": ["meteor_spike", "hot_hand", "counter_punch"], "active": "overdrive"},
-	"Iron Pillar": {"items": ["block_hang_time", "magnet_hands", "libero_link"], "active": "boom_jump"},
-	"Triple Threat": {"items": ["rally_fever", "one_two_punch", "bffs"], "active": "sprint_burst"}
+	"Sky King": {"items": ["slam_dunk", "double_impact", "rally_fever"], "active": "railgun"},
+	"Iron Pillar": {"items": ["block_hang_time", "magnet_hands", "ghost_touch"], "active": "tractor_pull"},
+	"Triple Threat": {"items": ["rally_fever", "double_impact", "bffs"], "active": "flash_step"}
 }
 
 

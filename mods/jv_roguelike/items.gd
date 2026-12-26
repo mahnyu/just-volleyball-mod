@@ -1,5 +1,5 @@
 extends RefCounted
-## V1 Item & Synergy Catalog (mirrors docs/roguelike-design.md v0.7)
+## High-impact Item & Active Ability Catalog (rebuilt around Just Volleyball's real hooks).
 
 const TRANSFORMATIONS := {
 	"Block": "Iron Pillar",
@@ -12,13 +12,14 @@ const TRANSFORMATIONS := {
 }
 
 const ITEMS := [
+	# --- 6 Unmistakable Passives ---
 	{
-		"id": "meteor_spike",
-		"name": "Meteor Spike",
+		"id": "slam_dunk",
+		"name": "Slam Dunk",
 		"tier": "Common",
 		"category": "Ball Overhaul",
 		"tags": ["Spike"],
-		"desc": "Spikes gain extra downward velocity and steeper drop angle."
+		"desc": "Downward spikes crush steep (tip_drop + 2.0x gravity + -5.0 vel.y)."
 	},
 	{
 		"id": "magnet_hands",
@@ -26,15 +27,23 @@ const ITEMS := [
 		"tier": "Common",
 		"category": "Control",
 		"tags": ["Defense"],
-		"desc": "Larger receive/dig forgiveness window and cleaner pop-up height."
+		"desc": "Falling balls on your side within 5m gently pull toward your hands."
 	},
 	{
-		"id": "hot_hand",
-		"name": "Hot Hand",
-		"tier": "Common",
-		"category": "Rally Chain",
-		"tags": ["Spike"],
-		"desc": "Each consecutive clean touch multiplies next spike power (x1.08 -> x1.25)."
+		"id": "double_impact",
+		"name": "Double Impact",
+		"tier": "Uncommon",
+		"category": "Ball Overhaul",
+		"tags": ["Spike", "Set"],
+		"desc": "2nd+ touch attacks blast at x1.45 velocity with heavy hitstop."
+	},
+	{
+		"id": "ghost_touch",
+		"name": "Ghost Touch",
+		"tier": "Uncommon",
+		"category": "Conversion",
+		"tags": ["Defense"],
+		"desc": "Once per rally, auto-clears touch_barred for an illegal 4th-touch save."
 	},
 	{
 		"id": "rally_fever",
@@ -42,31 +51,7 @@ const ITEMS := [
 		"tier": "Uncommon",
 		"category": "Rally Chain",
 		"tags": ["Jump", "Squad"],
-		"desc": "After 6+ net crossings in a rally, whole team gains +20% jump & speed."
-	},
-	{
-		"id": "counter_punch",
-		"name": "Counter-Punch",
-		"tier": "Uncommon",
-		"category": "Conversion",
-		"tags": ["Defense", "Spike"],
-		"desc": "Each successful dive/dig charges the next attack with +30% spike power."
-	},
-	{
-		"id": "block_hang_time",
-		"name": "Block Hang-Time",
-		"tier": "Common",
-		"category": "Defense",
-		"tags": ["Block"],
-		"desc": "Blocks hang longer at jump apex for forgiving timing."
-	},
-	{
-		"id": "one_two_punch",
-		"name": "One-Two Punch",
-		"tier": "Uncommon",
-		"category": "Squad",
-		"tags": ["Set", "Squad"],
-		"desc": "Clean 2-touch / quick-tempo attacks gain x1.25 power and faster recovery."
+		"desc": "At 4+ net crossings: whole team gets unlimited stamina, max jump & +20% ball pace."
 	},
 	{
 		"id": "bffs",
@@ -74,50 +59,61 @@ const ITEMS := [
 		"tier": "Uncommon",
 		"category": "Squad",
 		"tags": ["Squad"],
-		"desc": "Both CPU teammates get +20% jump, speed, and spike power."
+		"desc": "Both CPU teammates blast at x1.40 power with unlimited stamina & +35% jump cap."
 	},
 	{
-		"id": "libero_link",
-		"name": "Libero Link",
+		"id": "block_hang_time",
+		"name": "Block Hang-Time",
 		"tier": "Common",
-		"category": "Squad",
-		"tags": ["Defense", "Jump"],
-		"desc": "Whenever a teammate passes first touch, your jump boosts +18%."
+		"category": "Defense",
+		"tags": ["Block"],
+		"desc": "Blocks hang noticeably longer at jump apex near the net."
 	},
+	# --- 6 Rule-Breaking Active Abilities [Q] ---
 	{
-		"id": "guided_set",
-		"name": "Guided Set",
-		"tier": "Common",
-		"category": "Control",
-		"tags": ["Set"],
-		"desc": "Teammate sets track closer to your jump apex."
-	},
-	{
-		"id": "curve_spike",
-		"name": "Curve Spike",
+		"id": "railgun",
+		"name": "Railgun",
 		"kind": "active",
 		"tier": "Godly",
 		"category": "Active [Q]",
 		"tags": ["Spike"],
-		"desc": "Arms a sharp mid-air curve on your next strike."
+		"desc": "Next strike fires at x1.75 velocity with heavy hitstop & downward crush."
 	},
 	{
-		"id": "zero_g_set",
-		"name": "Zero-G Set",
+		"id": "flash_step",
+		"name": "Flash Step",
+		"kind": "active",
+		"tier": "Rare",
+		"category": "Active [Q]",
+		"tags": ["Jump", "Defense"],
+		"desc": "Instantly dashes you to the ball's predicted landing spot with a hop."
+	},
+	{
+		"id": "tractor_pull",
+		"name": "Tractor Pull",
+		"kind": "active",
+		"tier": "Secret",
+		"category": "Active [Q]",
+		"tags": ["Defense"],
+		"desc": "Pulls the ball right into your hands as a clean high pop-up."
+	},
+	{
+		"id": "time_freeze_set",
+		"name": "Time-Freeze Set",
 		"kind": "active",
 		"tier": "Legendary",
 		"category": "Active [Q]",
 		"tags": ["Set"],
-		"desc": "Lowers ball gravity on your next set for huge hang-time."
+		"desc": "Dips time_scale (0.45x) & sets ball gravity to 0.25x so it hangs right above you."
 	},
 	{
-		"id": "block_breaker",
-		"name": "Block Breaker",
+		"id": "knuckle_chaos",
+		"name": "Knuckle Chaos",
 		"kind": "active",
-		"tier": "Secret",
+		"tier": "Godly",
 		"category": "Active [Q]",
-		"tags": ["Spike"],
-		"desc": "Next strike fires at x1.45 power to punch through blocks."
+		"tags": ["Serve", "Spike"],
+		"desc": "Next hit becomes a float-serve knuckleball with strong oscillating curve."
 	},
 	{
 		"id": "boom_jump",
@@ -126,34 +122,7 @@ const ITEMS := [
 		"tier": "Rare",
 		"category": "Active [Q]",
 		"tags": ["Jump"],
-		"desc": "Instant vertical launch + boosted jump charge cap."
-	},
-	{
-		"id": "fourth_touch",
-		"name": "4th Touch",
-		"kind": "active",
-		"tier": "Secret",
-		"category": "Active [Q]",
-		"tags": ["Defense"],
-		"desc": "Clears touch bar so your squad can legally save the rally."
-	},
-	{
-		"id": "sprint_burst",
-		"name": "Sprint Burst",
-		"kind": "active",
-		"tier": "Common",
-		"category": "Active [Q]",
-		"tags": ["Defense"],
-		"desc": "Unlimited stamina + speed burst for 4 seconds."
-	},
-	{
-		"id": "overdrive",
-		"name": "Overdrive",
-		"kind": "active",
-		"tier": "Godly",
-		"category": "Active [Q]",
-		"tags": ["Spike", "Jump"],
-		"desc": "+25% power and unlimited stamina for 6 seconds."
+		"desc": "Instant massive vertical launch (vy=12.5) + 1.65x jump cap + apex hang."
 	}
 ]
 
