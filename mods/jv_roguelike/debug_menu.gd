@@ -109,6 +109,22 @@ func _build_ui() -> void:
 	_status.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
 	col.add_child(_status)
 
+	var lg := HBoxContainer.new()
+	lg.add_theme_constant_override("separation", 5)
+	var bt := _btn("▶ PLAY 3v3 TOURNAMENT", func():
+		if bootstrap != null and bootstrap.has_method("start_gamemode"):
+			_toast(str(bootstrap.call("start_gamemode", "tournament_3v3", true))), Color(0.12, 0.42, 0.78))
+	bt.custom_minimum_size = Vector2(0, 38)
+	bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lg.add_child(bt)
+	var bp := _btn("⚔ PLAY ROUNDS PvP", func():
+		if bootstrap != null and bootstrap.has_method("start_gamemode"):
+			_toast(str(bootstrap.call("start_gamemode", "pvp_rounds", true))), Color(0.62, 0.16, 0.34))
+	bp.custom_minimum_size = Vector2(0, 38)
+	bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lg.add_child(bp)
+	col.add_child(lg)
+
 	var qg := HBoxContainer.new()
 	qg.add_theme_constant_override("separation", 5)
 	for spec in [["⚽ SUMMON BALL", _on_summon_ball, Color(0.10, 0.40, 0.25)],

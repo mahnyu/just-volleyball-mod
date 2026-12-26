@@ -19,6 +19,7 @@ var hook_engine: Node
 var net_sync: Node
 var overlay: CanvasLayer
 var hud_layer: CanvasLayer
+var launcher_layer: CanvasLayer
 var status_label: Label
 var vfx: Node
 var debug_menu: CanvasLayer
@@ -65,6 +66,7 @@ func _ready() -> void:
 	add_child(hook_engine)
 
 	_build_hud()
+	_build_launcher()
 	_build_overlay()
 	_build_debug_menu()
 	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
@@ -80,6 +82,8 @@ func _process(delta: float) -> void:
 		if path != _last_scene_path:
 			_last_scene_path = path
 			_log("Scene changed -> %s (root: %s)" % [path, cur.name])
+			if launcher_layer != null:
+				launcher_layer.visible = (path.ends_with("menu.tscn") or path.ends_with("title.tscn"))
 			_update_hud()
 			if auto_dump:
 				dump_scene_tree()
@@ -183,6 +187,97 @@ func _sync_charge_bar(delta: float) -> void:
 	_charge_fill.shadow_size = 6 if ready_now else 0
 	charge_label.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.4))
 	charge_label.text = "[Q] %s %s" % [run_state.active_ability_name, "READY" if ready_now else "%d%%" % int(charge)]
+
+
+func _build_launcher() -> void:
+	launcher_layer = CanvasLayer.new()
+	launcher_layer.name = "JVRLLauncher"
+	launcher_layer.layer = 105
+	launcher_layer.visible = false
+	add_child(launcher_layer)
+
+	var bar := PanelContainer.new()
+	bar.anchor_left = 0.5
+	bar.anchor_right = 0.5
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.offset_left = -260.0
+	bar.offset_right = 260.0
+	bar.offset_top = -88.0
+	bar.offset_bottom = -20.0
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.05, 0.06, 0.11, 0.90)
+	s.border_color = Color(0.35, 0.78, 1.0, 0.95)
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(10)
+	s.set_content_margin_all(10)
+	bar.add_theme_stylebox_override("panel", s)
+	launcher_layer.add_child(bar)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	bar.add_child(row)
+
+	var t_btn := Button.new()
+	t_btn.text = "▶ 3v3 TOURNAMENT"
+	t_btn.custom_minimum_size = Vector2(220, 44)
+	t_btn.add_theme_font_size_override("font_size", 16)
+	var ts := StyleBoxFlat.new()
+	ts.bg_color = Color(0.12, 0.42, 0.78, 1.0)
+	ts.set_corner_radius_all(8)
+	t_btn.add_theme_stylebox_override("normal", ts)
+	t_btn.pressed.connect(func(): start_gamemode("tournament_3v3", true))
+	row.add_child(t_btn)
+
+	var p_btn := Button.new()
+	p_btn.text = "⚔ ROUNDS PvP"
+	p_btn.custom_minimum_size = Vector2(220, 44)
+	p_btn.add_theme_font_size_override("font_size", 16)
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.62, 0.16, 0.34, 1.0)
+	ps.set_corner_radius_all(8)
+	p_btn.add_theme_stylebox_override("normal", ps)
+	p_btn.pressed.connect(func(): start_gamemode("pvp_rounds", true))
+	row.add_child(p_btn)
+
+
+## Configure /root/Net for local 3v3 and launch the real match scene directly.
+func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
+	if run_state == null:
+		return "No run state"
+	if reset_progress:
+		run_state.reset_run()
+	run_state.mode = mode_id
+
+	var net_node := get_tree().root.get_node_or_null("Net")
+	if net_node != null and is_instance_valid(net_node):
+		net_node.set("active", false)
+		net_node.set("practice", false)
+		net_node.set("team_size", 3)
+		net_node.set("rule_points", run_state.target_points())
+		net_node.set("rule_sets", 1)
+		net_node.set("cpu_difficulty", clampi(run_state.round_num - 1, 0, 3))
+		net_node.set("in_match", true)
+
+	if debug_menu != null and debug_menu.visible:
+		debug_menu.set_open(false)
+	if overlay != null and overlay.visible:
+		overlay.hide_draft()
+	if launcher_layer != null:
+		launcher_layer.visible = false
+
+	var label := "3v3 Tournament" if mode_id == "tournament_3v3" else "ROUNDS PvP"
+	_log("Launching gamemode -> %s (pts=%d, round=%d)" % [label, run_state.target_points(), run_state.round_num])
+	_update_hud("Launching %s..." % label)
+
+	var main_path := "res://game/main/main.tscn"
+	if ResourceLoader.exists(main_path):
+		var err := get_tree().change_scene_to_file(main_path)
+		if err != OK:
+			_log("change_scene_to_file(%s) failed: %d" % [main_path, err])
+			return "Failed to load %s (err %d)" % [main_path, err]
+	return "Launched %s" % label
 
 
 func _build_overlay() -> void:
@@ -314,7 +409,7 @@ func dump_scene_tree() -> void:
 
 
 func _walk_node(node: Node, depth: int, lines: Array[String], interesting: Array[Dictionary]) -> void:
-	if node == hud_layer or node == overlay or node == vfx or node == debug_menu:
+	if node == hud_layer or node == launcher_layer or node == overlay or node == vfx or node == debug_menu:
 		return
 	var indent := "  ".repeat(mini(depth, 16))
 	var scr: Script = node.get_script()
