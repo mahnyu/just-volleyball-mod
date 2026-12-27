@@ -949,6 +949,23 @@ func _tick_minus_tempo_bot() -> void:
 		_log_line("MINUS TEMPO bot %s jumped (dist=%.2f vy=%.1f)" % [str(bot.name), dist, bot.velocity.y])
 
 
+## Host-side handler for a remote Steam client's [Q] active request.
+func trigger_remote_active(ability_id: String) -> String:
+	if not _has_ball_authority():
+		return "ignored (no authority)"
+	_log_line("trigger_remote_active id=%s" % ability_id)
+	match ability_id:
+		"brick_wall":
+			_repulse_armed = true
+			return "Remote IRON REPULSE armed!"
+		"time_freeze_set":
+			Engine.time_scale = 0.45
+			_slowmo_timer = 0.9
+			return "Remote TIME-FREEZE SET!"
+		_:
+			return "Remote %s requested" % ability_id
+
+
 func _announce_active(ability_id: String) -> void:
 	var label: String = run_state.active_ability_name
 	var tier := "Common"

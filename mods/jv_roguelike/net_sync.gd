@@ -10,6 +10,8 @@ signal remote_active_requested(peer_id: String, ability_id: String)
 signal remote_draft_picked(peer_id: String, item: Dictionary)
 signal remote_banner(label: String, tier: String)
 signal remote_style(style_name: String)
+signal remote_round_state(you_rounds: int, opp_rounds: int)
+signal steam_match_started()
 
 const PACKET_VERSION := 1
 const PACKET_PREFIX := "JVRL1:"
@@ -41,10 +43,39 @@ func _ensure_net() -> void:
 	if _connected_net != net_node:
 		_connected_net = net_node
 		_connect_event_signal(net_node)
+		if net_node.has_signal("match_started") and not net_node.is_connected("match_started", _on_match_started):
+			net_node.connect("match_started", _on_match_started)
 		var r := role_label()
 		if r != _last_role:
 			_last_role = r
 			print("[JVRL][NetSync] attached to /root/Net role=%s" % r)
+
+
+func _on_match_started() -> void:
+	print("[JVRL][NetSync] Steam match_started (role=%s, lobby=%s)" % [role_label(), str(steam_lobby_id())])
+	steam_match_started.emit()
+
+
+func steam_lobby_id() -> int:
+	if net_node == null or not is_instance_valid(net_node):
+		return 0
+	var lid = net_node.get("steam_lobby_id")
+	return int(lid) if lid != null else 0
+
+
+func in_steam_lobby() -> bool:
+	return steam_lobby_id() != 0 or is_online()
+
+
+## Attempt to invoke a lobby-host method if exposed on this build's Net singleton.
+func try_host_steam_lobby() -> String:
+	if net_node == null or not is_instance_valid(net_node):
+		return "Net node absent"
+	for m in ["create_steam_lobby", "host_steam_lobby", "create_lobby", "host_lobby"]:
+		if net_node.has_method(m):
+			net_node.call(m)
+			return "Creating Steam lobby via Net.%s()" % m
+	return "Open Online -> Custom Lobby (ROUNDS PvP armed for Steam!)"
 
 
 func _connect_event_signal(n: Node) -> void:
@@ -159,6 +190,10 @@ func send_style(style_name: String) -> bool:
 	return broadcast("style", {"style": style_name})
 
 
+func send_round_state(you_rounds: int, opp_rounds: int) -> bool:
+	return broadcast("round", {"you": you_rounds, "opp": opp_rounds})
+
+
 func _on_net_event_1(payload) -> void:
 	_handle_incoming("peer", payload)
 
@@ -198,3 +233,5 @@ func _handle_incoming(peer_id: String, payload) -> void:
 			remote_banner.emit(str(data.get("label", "")), str(data.get("tier", "Common")))
 		"style":
 			remote_style.emit(str(data.get("style", "")))
+		"round":
+			remote_round_state.emit(int(data.get("you", 0)), int(data.get("opp", 0)))

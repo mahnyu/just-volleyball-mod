@@ -57,6 +57,12 @@ func _ready() -> void:
 	net_sync = NetSyncScript.new()
 	net_sync.name = "JVRLNetSync"
 	net_sync.sync_event.connect(_show_toast)
+	net_sync.remote_active_requested.connect(_on_remote_active_requested)
+	net_sync.remote_draft_picked.connect(_on_remote_draft_picked)
+	net_sync.remote_banner.connect(_on_remote_banner)
+	net_sync.remote_style.connect(_on_remote_style)
+	net_sync.remote_round_state.connect(_on_remote_round_state)
+	net_sync.steam_match_started.connect(_on_steam_match_started)
 	add_child(net_sync)
 
 	hook_engine = HookEngineScript.new()
@@ -327,36 +333,49 @@ func _on_active_rolled(item: Dictionary) -> void:
 func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
 	var is_training := (mode_id == "training")
+	var is_pvp := (mode_id == "pvp_rounds")
+	var in_steam: bool = (is_pvp and net_sync != null and net_sync.in_steam_lobby())
 	var pts: int = run_state.target_points()
 	var sets_needed: int = 1 if is_training else (_sets_to_win_for_round(run_state.round_num) if mode_id == "tournament_3v3" else 1)
 
 	# Only set mode/format rules (3v3, target points, BO1/BO3); preserve all of the
 	# user's own GameConfig/Net settings (difficulty, intro, camera, assists, audio, etc.).
 	var cfg_node := get_tree().root.get_node_or_null("GameConfig")
-	if cfg_node != null and is_instance_valid(cfg_node):
+	if cfg_node != null and is_instance_valid(cfg_node) and not in_steam:
 		cfg_node.set("team_size", 3)
 		cfg_node.set("set_points", pts)
 		cfg_node.set("sets_to_win", sets_needed)
 
 	var net_node := get_tree().root.get_node_or_null("Net")
 	if net_node != null and is_instance_valid(net_node):
-		net_node.set("active", false)
-		net_node.set("practice", is_training)
-		if is_training:
-			net_node.set("practice_size", 6)
-			net_node.set("practice_live", true)
-			net_node.set("practice_shared", false)
-		net_node.set("team_size", 3)
-		net_node.set("rule_points", pts)
-		net_node.set("rule_sets", sets_needed)
-		net_node.set("in_match", true)
+		if in_steam:
+			# Preserve active Steam lobby; host configures ROUNDS rules and broadcasts start.
+			if net_sync.is_host():
+				net_node.set("team_size", 3)
+				net_node.set("rule_points", pts)
+				net_node.set("rule_sets", sets_needed)
+				net_node.set("practice", false)
+				net_node.set("in_match", true)
+				net_sync.send_round_state(run_state.pvp_you_rounds, run_state.pvp_opp_rounds)
+				net_sync.send_banner("rounds pvp (%d-%d) · steam" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Rare")
+		else:
+			net_node.set("active", false)
+			net_node.set("practice", is_training)
+			if is_training:
+				net_node.set("practice_size", 6)
+				net_node.set("practice_live", true)
+				net_node.set("practice_shared", false)
+			net_node.set("team_size", 3)
+			net_node.set("rule_points", pts)
+			net_node.set("rule_sets", sets_needed)
+			net_node.set("in_match", true)
 
 	if overlay != null and overlay.visible:
 		overlay.hide_draft()
 	if launcher_layer != null:
 		launcher_layer.visible = false
 
-	var label := "Training (3v3)" if is_training else ("3v3 Tournament" if mode_id == "tournament_3v3" else "ROUNDS PvP")
+	var label := "Training (3v3)" if is_training else ("3v3 Tournament" if mode_id == "tournament_3v3" else ("ROUNDS PvP (Steam)" if in_steam else "ROUNDS PvP (Local)"))
 	_log("Launching gamemode -> %s (pts=%d, round=%d)" % [label, run_state.target_points(), run_state.round_num])
 	_update_hud("Launching %s..." % label)
 
@@ -529,6 +548,46 @@ func _on_item_chosen(item: Dictionary) -> void:
 	if _pending_launch_mode != "":
 		var m := _pending_launch_mode
 		_launch_match_scene(m)
+	if run_state.mode == "pvp_rounds" and net_sync != null and net_sync.in_steam_lobby():
+		net_sync.send_draft_pick(item)
+
+
+func _on_steam_match_started() -> void:
+	if net_sync != null and net_sync.in_steam_lobby():
+		run_state.mode = "pvp_rounds"
+		_in_active_run = true
+		_show_toast("Steam ROUNDS PvP active (%s)" % net_sync.role_label())
+		if vfx != null:
+			vfx.banner("rounds pvp · steam", "Rare")
+
+
+func _on_remote_active_requested(peer_id: String, ability_id: String) -> void:
+	if net_sync != null and not net_sync.is_host():
+		return
+	if hook_engine != null and hook_engine.has_method("trigger_remote_active"):
+		var msg: String = hook_engine.trigger_remote_active(ability_id)
+		_show_toast("[%s] %s" % [peer_id, msg])
+
+
+func _on_remote_draft_picked(peer_id: String, item: Dictionary) -> void:
+	_show_toast("[%s] drafted: %s" % [peer_id, str(item.get("name", "?"))])
+
+
+func _on_remote_banner(label: String, tier: String) -> void:
+	if vfx != null and label != "":
+		vfx.banner(label, tier)
+
+
+func _on_remote_style(style_name: String) -> void:
+	if style_name != "":
+		_show_toast("Opponent style: %s" % style_name)
+
+
+func _on_remote_round_state(you_r: int, opp_r: int) -> void:
+	# Mirror host's perspective (flipped for client).
+	run_state.pvp_you_rounds = opp_r
+	run_state.pvp_opp_rounds = you_r
+	_update_hud("rounds pvp (%d-%d) synced" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 
 
 func dump_scene_tree() -> void:
