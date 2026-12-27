@@ -59,12 +59,7 @@ func _should_show() -> bool:
 	var cur := get_tree().current_scene
 	if cur == null or not cur.scene_file_path.ends_with("main.tscn"):
 		return false
-	var paused := get_tree().paused
-	if not paused:
-		var pm := get_tree().root.get_node_or_null("Main/UiLayer/Hud/PauseMenu")
-		if pm is CanvasItem and is_instance_valid(pm):
-			paused = (pm as CanvasItem).visible
-	if not paused:
+	if not get_tree().paused:
 		return false
 	for n in [overlay, active_roller, debug_menu]:
 		if n != null and is_instance_valid(n) and n.visible:
