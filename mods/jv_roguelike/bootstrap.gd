@@ -143,7 +143,12 @@ func _build_hud() -> void:
 	add_child(hud_layer)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(12, 12)
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.offset_right = -14.0
+	panel.offset_left = -14.0
+	panel.offset_top = 14.0
 	panel.add_theme_stylebox_override("panel", UiTheme.make_panel_box(UiTheme.CYAN))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(panel)
@@ -153,6 +158,7 @@ func _build_hud() -> void:
 	panel.add_child(column)
 
 	status_label = Label.new()
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UiTheme.style_text(status_label, 10, UiTheme.TEXT_DIM, false)
 	column.add_child(status_label)
 	panel.modulate = Color(1, 1, 1, 0.55)

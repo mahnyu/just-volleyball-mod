@@ -6,7 +6,7 @@ signal item_chosen(item: Dictionary)
 const ItemDB = preload("items.gd")
 const Vfx = preload("vfx_manager.gd")
 const UiTheme = preload("ui_theme.gd")
-const CARD_SIZE := Vector2(210, 240)
+const CARD_SIZE := Vector2(230, 300)
 
 var _choices: Array = []
 var _backdrop: ColorRect
@@ -39,7 +39,12 @@ func _ready() -> void:
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.style_text(_title_label, 28, UiTheme.TEXT)
 	_title_label.add_theme_constant_override("outline_size", 6)
+	var sub := Label.new()
+	sub.text = "▬▬▬  CHOOSE YOUR PASSIVE  ▬▬▬"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.style_text(sub, 13, UiTheme.GOLD)
 	vbox.add_child(_title_label)
+	vbox.add_child(sub)
 
 	_cards_row = HBoxContainer.new()
 	_cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -47,7 +52,7 @@ func _ready() -> void:
 	vbox.add_child(_cards_row)
 
 	var hint := Label.new()
-	hint.text = "Click a card or press its number  |  F9 / Esc to close"
+	hint.text = "CLICK A CARD OR PRESS ITS NUMBER   ·   ESC TO CLOSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.style_text(hint, 13, UiTheme.TEXT_DIM, false)
 	vbox.add_child(hint)
@@ -76,28 +81,18 @@ func _hover(card: Control, on: bool) -> void:
 		return
 	card.pivot_offset = card.size * 0.5
 	card.z_index = 1 if on else 0
+	var tier_col: Color = card.get_meta("tier_color", UiTheme.CYAN)
+	card.add_theme_stylebox_override("panel", UiTheme.make_card_box(tier_col, on))
 	var tw := card.create_tween().set_parallel(true)
 	tw.tween_property(card, "scale", Vector2(1.07, 1.07) if on else Vector2.ONE, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func _pop_in(card: Button, delay: float) -> void:
+func _pop_in(card: Control, delay: float) -> void:
 	card.pivot_offset = CARD_SIZE * 0.5
 	card.modulate.a = 0.0
 	var tween := card.create_tween().set_parallel(true)
 	tween.tween_property(card, "scale", Vector2.ONE, 0.28).from(Vector2(0.6, 0.6)).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(card, "modulate:a", 1.0, 0.18).set_delay(delay)
-
-
-func _tag_progress(item: Dictionary, tag_counts: Dictionary) -> String:
-	var lines: Array[String] = []
-	var passive: bool = item.get("kind", "passive") != "active"
-	for t in item.get("tags", []):
-		var have := int(tag_counts.get(t, 0))
-		var line := "◆ #%s %d/3" % [t, mini(have, 3)]
-		if passive and have == 2 and ItemDB.TRANSFORMATIONS.has(t):
-			line += "  >> %s!" % ItemDB.TRANSFORMATIONS[t]
-		lines.append(line)
-	return "\n".join(lines)
 
 
 func hide_draft() -> void:
@@ -141,33 +136,93 @@ func _input(event: InputEvent) -> void:
 			_pick(idx)
 
 
-func _make_card(idx: int, item: Dictionary, tag_counts: Dictionary) -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = CARD_SIZE
+func _label(text: String, size: int, color: Color, wrap: bool = false, bold: bool = true) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.style_text(l, size, color, bold)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+
+func _make_card(idx: int, item: Dictionary, tag_counts: Dictionary) -> PanelContainer:
 	var color: Color = Vfx.tier_color(item.get("tier", "Common"))
-	btn.add_theme_stylebox_override("normal", UiTheme.make_card_box(color, false))
-	btn.add_theme_stylebox_override("hover", UiTheme.make_card_box(color, true))
-	btn.add_theme_stylebox_override("pressed", UiTheme.make_card_box(color, true))
-	var focus := UiTheme.make_card_box(color, true)
-	focus.draw_center = false
-	btn.add_theme_stylebox_override("focus", focus)
-	UiTheme.style_text(btn, 15, color.lerp(Color.WHITE, 0.7), false)
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.add_theme_color_override("font_focus_color", Color.WHITE)
-	btn.pivot_offset = CARD_SIZE * 0.5
-	btn.mouse_entered.connect(func(): _hover(btn, true))
-	btn.mouse_exited.connect(func(): _hover(btn, false))
-	btn.text = "[%d]  %s\n%s · %s\n\n%s\n\n%s" % [
-		idx + 1,
-		str(item.get("name", "?")).to_upper(),
-		str(item.get("tier", "Common")).to_upper(),
-		item.get("category", ""),
-		item.get("desc", ""),
-		_tag_progress(item, tag_counts)
-	]
-	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.pressed.connect(func(): _pick(idx))
-	return btn
+	var card := PanelContainer.new()
+	card.custom_minimum_size = CARD_SIZE
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.set_meta("tier_color", color)
+	card.add_theme_stylebox_override("panel", UiTheme.make_card_box(color, false))
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(v)
+
+	# Tier pill + category
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(top)
+	var tier := _label(str(item.get("tier", "Common")).to_upper(), 11, Color(0.04, 0.05, 0.09))
+	var tb := UiTheme.make_pill_box(color, true)
+	tb.bg_color = color
+	tier.add_theme_stylebox_override("normal", tb)
+	tier.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+	top.add_child(tier)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(sp)
+	top.add_child(_label(str(item.get("category", "")).to_upper(), 11, UiTheme.TEXT_DIM, false, false))
+
+	# Title
+	v.add_child(_label(str(item.get("name", "?")).to_upper(), 20, UiTheme.TEXT, true))
+	var rule := ColorRect.new()
+	rule.color = Color(color.r, color.g, color.b, 0.6)
+	rule.custom_minimum_size = Vector2(0, 2)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(rule)
+
+	# Description
+	var desc := _label(str(item.get("desc", "")), 14, UiTheme.TEXT_DIM.lerp(Color.WHITE, 0.35), true, false)
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(desc)
+
+	# Tag pills
+	var passive: bool = item.get("kind", "passive") != "active"
+	var pills := HFlowContainer.new()
+	pills.add_theme_constant_override("h_separation", 5)
+	pills.add_theme_constant_override("v_separation", 4)
+	pills.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(pills)
+	for t in item.get("tags", []):
+		var have := int(tag_counts.get(t, 0))
+		var txt := "#%s %d/3" % [t, mini(have, 3)]
+		var hot := passive and have == 2 and ItemDB.TRANSFORMATIONS.has(t)
+		if hot:
+			txt += " ▶ %s!" % ItemDB.TRANSFORMATIONS[t]
+		var acc: Color = UiTheme.GOLD if hot else (UiTheme.MINT if have >= 1 else UiTheme.CYAN)
+		var pl := _label(txt, 11, acc.lerp(Color.WHITE, 0.4), false, false)
+		pl.add_theme_stylebox_override("normal", UiTheme.make_pill_box(acc, have >= 1))
+		pills.add_child(pl)
+
+	# Choose keycap
+	var choose := _label("[%d]  CHOOSE" % (idx + 1), 14, Color(0.04, 0.05, 0.09))
+	choose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var cb := UiTheme._box(color, Color.WHITE, 2, 8, 6)
+	cb.border_width_bottom = 4
+	choose.add_theme_stylebox_override("normal", cb)
+	choose.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+	v.add_child(choose)
+
+	card.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_pick(idx))
+	card.mouse_entered.connect(func(): _hover(card, true))
+	card.mouse_exited.connect(func(): _hover(card, false))
+	return card
 
 
 func _pick(idx: int) -> void:

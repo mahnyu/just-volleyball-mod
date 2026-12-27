@@ -9,6 +9,7 @@ const Vfx = preload("vfx_manager.gd")
 var run_state
 var bootstrap: Node
 
+var _stack: VBoxContainer
 var _q_card: PanelContainer
 var _q_name: Label
 var _q_state: Label
@@ -29,24 +30,26 @@ var _was_ready := false
 func _ready() -> void:
 	layer = 99
 	visible = false
+	_stack = VBoxContainer.new()
+	_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stack.add_theme_constant_override("separation", 6)
+	_stack.offset_left = 14.0
+	_stack.offset_top = 14.0
+	add_child(_stack)
+	_build_run_strip()
 	_build_q_card()
 	_build_build_strip()
-	_build_run_strip()
 
 
 func _build_q_card() -> void:
 	_q_card = PanelContainer.new()
 	_q_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_q_card.anchor_top = 1.0
-	_q_card.anchor_bottom = 1.0
-	_q_card.offset_left = 16.0
-	_q_card.offset_top = -86.0
-	_q_card.offset_bottom = -16.0
 	_q_card.custom_minimum_size = Vector2(250, 0)
+	_q_card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_q_style = UiTheme.make_panel_box(UiTheme.CYAN)
 	_q_style.set_content_margin_all(8)
 	_q_card.add_theme_stylebox_override("panel", _q_style)
-	add_child(_q_card)
+	_stack.add_child(_q_card)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -101,20 +104,11 @@ func _build_q_card() -> void:
 func _build_build_strip() -> void:
 	_build_panel = PanelContainer.new()
 	_build_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_build_panel.anchor_left = 1.0
-	_build_panel.anchor_right = 1.0
-	_build_panel.anchor_top = 1.0
-	_build_panel.anchor_bottom = 1.0
-	_build_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_build_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_build_panel.offset_left = -16.0
-	_build_panel.offset_right = -16.0
-	_build_panel.offset_top = -16.0
-	_build_panel.offset_bottom = -16.0
+	_build_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var bs := UiTheme.make_panel_box(UiTheme.MINT)
 	bs.set_content_margin_all(8)
 	_build_panel.add_theme_stylebox_override("panel", bs)
-	add_child(_build_panel)
+	_stack.add_child(_build_panel)
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
@@ -122,18 +116,18 @@ func _build_build_strip() -> void:
 	_build_panel.add_child(col)
 
 	_style_badge = Label.new()
-	_style_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_style_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UiTheme.style_text(_style_badge, 13, UiTheme.GOLD)
 	col.add_child(_style_badge)
 
 	_chips = HBoxContainer.new()
-	_chips.alignment = BoxContainer.ALIGNMENT_END
+	_chips.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_chips.add_theme_constant_override("separation", 4)
 	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_chips)
 
 	_tags = HBoxContainer.new()
-	_tags.alignment = BoxContainer.ALIGNMENT_END
+	_tags.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_tags.add_theme_constant_override("separation", 4)
 	_tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_tags)
@@ -142,17 +136,14 @@ func _build_build_strip() -> void:
 func _build_run_strip() -> void:
 	_run_panel = PanelContainer.new()
 	_run_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_run_panel.anchor_left = 0.5
-	_run_panel.anchor_right = 0.5
-	_run_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_run_panel.offset_top = 112.0  # clear of the game's own top scoreboard
+	_run_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var rs := UiTheme.make_pill_box(UiTheme.CYAN, false)
 	rs.content_margin_left = 14
 	rs.content_margin_right = 14
 	rs.content_margin_top = 3
 	rs.content_margin_bottom = 3
 	_run_panel.add_theme_stylebox_override("panel", rs)
-	add_child(_run_panel)
+	_stack.add_child(_run_panel)
 	_run_label = Label.new()
 	_run_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiTheme.style_text(_run_label, 13, UiTheme.TEXT)
