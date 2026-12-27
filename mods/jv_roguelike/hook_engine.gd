@@ -508,12 +508,15 @@ func _handle_strike(seq: int) -> void:
 	elif slam:
 		ball_node.set("vel", vel)
 
-	_pending_apply = {
-		"seq": seq, "frames": 3,
-		"vel": ball_node.get("vel"),
-		"curve": ball_node.get("curve"),
-		"dive_g": ball_node.get("dive_g"),
-	}
+	if active_applied or slam or absf(mult - 1.0) > 0.01:
+		_pending_apply = {
+			"seq": seq, "frames": 3,
+			"vel": ball_node.get("vel"),
+			"curve": ball_node.get("curve"),
+			"dive_g": ball_node.get("dive_g"),
+		}
+	else:
+		_pending_apply = {}
 	if active_applied or slam:
 		_log_line("ACTIVE APPLIED vel %s -> %s | curve %s -> %s | dive_g %s -> %s" % [
 			str(before_vel), str(ball_node.get("vel")), str(before_curve), str(ball_node.get("curve")),

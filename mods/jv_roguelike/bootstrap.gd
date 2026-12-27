@@ -30,6 +30,8 @@ var _hud_clock := 0.0
 var auto_dump := false
 var _last_scene_path := ""
 var _dump_count := 0
+var _pending_launch_mode := ""  ## when set, picking a draft card auto-launches main.tscn
+var _in_active_run := false
 
 const INTEREST_KEYWORDS := [
 	"player", "bot", "team", "ball", "score", "match", "set",
@@ -84,6 +86,9 @@ func _process(delta: float) -> void:
 			_log("Scene changed -> %s (root: %s)" % [path, cur.name])
 			if launcher_layer != null:
 				launcher_layer.visible = (path.ends_with("menu.tscn") or path.ends_with("title.tscn"))
+			if path.ends_with("main.tscn") and _in_active_run and vfx != null:
+				var title := _round_banner_title()
+				vfx.banner(title, "Rare" if run_state.round_num < 5 else "Secret")
 			_update_hud()
 			if auto_dump:
 				dump_scene_tree()
@@ -242,14 +247,34 @@ func _build_launcher() -> void:
 	row.add_child(p_btn)
 
 
-## Configure /root/Net for local 3v3 and launch the real match scene directly.
+## Start the actual gamemode loop:
+## - tournament_3v3: Starter Draft (pick 1 of 3) -> auto-launch R1 -> win drafts next round -> R5 Boss
+## - pvp_rounds: launch R1 -> after each round, 5-card catch-up draft -> auto-launch next round (FT5 rounds)
 func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	if run_state == null:
 		return "No run state"
 	if reset_progress:
 		run_state.reset_run()
 	run_state.mode = mode_id
+	_in_active_run = true
 
+	if debug_menu != null and debug_menu.visible:
+		debug_menu.set_open(false)
+	if launcher_layer != null:
+		launcher_layer.visible = false
+
+	# Tournament starts with a real Starter Draft so you enter Round 1 with an item!
+	if mode_id == "tournament_3v3" and reset_progress and overlay != null and get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.ends_with("main.tscn"):
+		_pending_launch_mode = mode_id
+		var starter_picks: Array = ItemDB.roll_choices(3, [])
+		overlay.show_draft(starter_picks, run_state.tag_counts(), "3v3 TOURNAMENT — Pick Starter Item for Round 1")
+		return "Opened starter draft for 3v3 Tournament"
+
+	return _launch_match_scene(mode_id)
+
+
+func _launch_match_scene(mode_id: String) -> String:
+	_pending_launch_mode = ""
 	var net_node := get_tree().root.get_node_or_null("Net")
 	if net_node != null and is_instance_valid(net_node):
 		net_node.set("active", false)
@@ -260,8 +285,6 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 		net_node.set("cpu_difficulty", clampi(run_state.round_num - 1, 0, 3))
 		net_node.set("in_match", true)
 
-	if debug_menu != null and debug_menu.visible:
-		debug_menu.set_open(false)
 	if overlay != null and overlay.visible:
 		overlay.hide_draft()
 	if launcher_layer != null:
@@ -278,6 +301,14 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 			_log("change_scene_to_file(%s) failed: %d" % [main_path, err])
 			return "Failed to load %s (err %d)" % [main_path, err]
 	return "Launched %s" % label
+
+
+func _round_banner_title() -> String:
+	if run_state.mode == "pvp_rounds":
+		return "ROUNDS PvP  (%d - %d)  ·  FT5" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds]
+	var opp_names := ["ROOKIES", "CLUB SQUAD", "VARSITY", "SEMIFINALS", "CHAMPIONS BOSS"]
+	var idx := clampi(run_state.round_num - 1, 0, opp_names.size() - 1)
+	return "ROUND %d  ·  %s  ·  FT%d" % [run_state.round_num, opp_names[idx], run_state.target_points()]
 
 
 func _build_overlay() -> void:
@@ -306,8 +337,14 @@ func _update_hud(extra: String = "") -> void:
 	var round_num: int = run_state.round_num
 	var mode_tag := "3v3 Tourney" if run_state.mode == "tournament_3v3" else "ROUNDS PvP"
 	var role_tag: String = net_sync.role_label() if net_sync != null else "LOCAL"
-	var text := "JVRL v%s | %s | %s | %s | R%d | %dH | [F5] Demo [F7] Mode [F9] Draft [F8] Dump [F6] Debug" % [
-		MOD_VERSION, role_tag, mode_tag, style_name, round_num, hearts
+	var items_s := ""
+	if run_state.owned_items.size() > 0:
+		var names: Array[String] = []
+		for it in run_state.owned_items:
+			names.append(str(it.get("name", "?")))
+		items_s = "\nBuild: " + ", ".join(names)
+	var text := "JVRL v%s | %s | %s | %s | R%d | %dH | [F5] Demo [F6] Debug%s" % [
+		MOD_VERSION, role_tag, mode_tag, style_name, round_num, hearts, items_s
 	]
 	if extra != "":
 		text += "\n" + extra
@@ -334,24 +371,48 @@ func _on_round_finished(won: bool) -> void:
 	if run_state.mode == "pvp_rounds":
 		if won:
 			run_state.pvp_you_rounds += 1
-			_show_toast("Round won (%d-%d)! Waiting for opponent draft." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			if run_state.pvp_you_rounds >= 5:
+				_in_active_run = false
+				vfx.banner("ROUNDS VICTORY (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Godly")
+				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+				return
+			_pending_launch_mode = "pvp_rounds"
+			var picks_w: Array = ItemDB.roll_choices(5, run_state.owned_ids)
+			overlay.show_draft(picks_w, run_state.tag_counts(), "Round Won (%d-%d) — Opponent Draft (Pick 1 of 5)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		else:
 			run_state.pvp_opp_rounds += 1
-			var picks: Array = ItemDB.roll_choices(5, run_state.owned_ids)
-			overlay.show_draft(picks, run_state.tag_counts(), "ROUNDS PvP — Catch-Up Draft (Pick 1 of 5)")
+			if run_state.pvp_opp_rounds >= 5:
+				_in_active_run = false
+				vfx.banner("ROUNDS DEFEAT (%d-%d)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Secret")
+				_show_toast("Lost the ROUNDS PvP match %d-%d." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+				return
+			_pending_launch_mode = "pvp_rounds"
+			var picks_l: Array = ItemDB.roll_choices(5, run_state.owned_ids)
+			overlay.show_draft(picks_l, run_state.tag_counts(), "ROUNDS Catch-Up (%d-%d) — Pick 1 of 5" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		return
 
 	if won:
+		if run_state.round_num >= 5:
+			_in_active_run = false
+			vfx.banner("TOURNAMENT CHAMPION!", "Godly")
+			_show_toast("Run complete! Beat Round 5 Boss with %s." % run_state.current_style)
+			run_state.save_meta()
+			return
 		run_state.round_num += 1
+		_pending_launch_mode = "tournament_3v3"
 		var picks: Array = ItemDB.roll_choices(3, run_state.owned_ids)
 		overlay.show_draft(picks, run_state.tag_counts(), "Round Won! Draft 1 Item for Round %d" % run_state.round_num)
 	else:
 		run_state.hearts = maxi(0, run_state.hearts - 1)
 		if run_state.hearts <= 0:
-			_show_toast("Run Over at Round %d — progress reset!" % run_state.round_num)
+			_in_active_run = false
+			vfx.banner("RUN OVER AT ROUND %d" % run_state.round_num, "Secret")
+			_show_toast("Run Over at Round %d — click 3v3 Tournament to retry!" % run_state.round_num)
 			run_state.reset_run()
 		else:
-			_show_toast("Round lost! %d Hearts left." % run_state.hearts)
+			vfx.banner("ROUND LOST — %d HEARTS LEFT" % run_state.hearts, "Rare")
+			_show_toast("Round lost! %d Hearts left — retrying Round %d." % [run_state.hearts, run_state.round_num])
+			_launch_match_scene("tournament_3v3")
 
 
 func _on_item_chosen(item: Dictionary) -> void:
@@ -364,6 +425,9 @@ func _on_item_chosen(item: Dictionary) -> void:
 		vfx.on_style_transform(result["transformed"])
 	run_state.save_meta()
 	_show_toast(msg)
+	if _pending_launch_mode != "":
+		var m := _pending_launch_mode
+		_launch_match_scene(m)
 
 
 func dump_scene_tree() -> void:
