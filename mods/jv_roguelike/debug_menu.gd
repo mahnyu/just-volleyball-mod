@@ -735,7 +735,7 @@ func _on_toggle_mode() -> void:
 func _on_round(delta: int) -> void:
 	if run_state == null:
 		return
-	run_state.round_num = maxi(1, run_state.round_num + delta)
+	run_state.round_num = clampi(run_state.round_num + delta, 1, 3)
 	_hud_refresh()
 	_toast("Round = %d" % run_state.round_num)
 

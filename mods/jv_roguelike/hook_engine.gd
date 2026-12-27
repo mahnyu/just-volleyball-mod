@@ -170,8 +170,7 @@ func _ensure_attached() -> void:
 		local_player = null
 		_team_players.clear()
 		_connected_ball = null
-		_powered_strength = 0.0
-		_rally_fever_on = false
+		_reset_match_state()
 		return
 
 	if main_node != cur:
@@ -180,8 +179,7 @@ func _ensure_attached() -> void:
 		hud_node = null
 		local_player = null
 		_connected_ball = null
-		_last_you = -1
-		_last_opp = -1
+		_reset_match_state()
 	main_node = cur
 	if ball_node == null or not is_instance_valid(ball_node):
 		var found_ball = main_node.get("ball")
@@ -205,6 +203,35 @@ func _ensure_attached() -> void:
 		if ball_node.has_signal("net_hit") and not ball_node.is_connected("net_hit", _on_ball_net_hit):
 			ball_node.connect("net_hit", _on_ball_net_hit)
 		emit_signal("status_event", "Hooked %s (team=%d, ball=ok)" % [str(main_node.get_path()), _team_players.size()])
+
+
+## Clear per-match transient state so nothing leaks across round / match scene changes
+## (a stale _round_lock would otherwise swallow the next round's end).
+func _reset_match_state() -> void:
+	_last_you = -1
+	_last_opp = -1
+	_round_lock = false
+	_powered_strength = 0.0
+	_rally_fever_on = false
+	_active_armed = ""
+	_active_timer = 0.0
+	_second_wind_active = false
+	_repulse_armed = false
+	_ghost_touch_used = false
+	_counter_charged = false
+	_zero_g_pending = false
+	_zero_g_timer = 0.0
+	_knuckle_timer = 0.0
+	_minus_tempo_timer = 0.0
+	_minus_tempo_bot = null
+	_minus_tempo_jumped = false
+	_pending_apply = {}
+	_boom_frames = 0
+	_prev_strike_hitter = null
+	_just_bounced = false
+	if Engine.time_scale < 0.99:
+		Engine.time_scale = 1.0
+	_slowmo_timer = 0.0
 
 
 func _refresh_team_players() -> void:
@@ -1101,6 +1128,8 @@ func _poll_scores() -> void:
 				_round_lock = false
 			else:
 				_check_round_end(you, opp)
+	elif you == 0 and opp == 0:
+		_round_lock = false
 
 
 func _check_round_end(you: int, opp: int) -> void:

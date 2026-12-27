@@ -152,13 +152,27 @@ func _input(event: InputEvent) -> void:
 			_show_toast("Auto-dump on scene change: %s" % ("ON" if auto_dump else "OFF"))
 
 
+## True for built-in aim-assist / center-cursor actions (whole-word match, never ui_*).
+func _is_aim_center_action(action_name: String) -> bool:
+	# Match whole underscore/space-separated words so unrelated actions ("claim", "ui_*") are never touched.
+	var snake := action_name
+	var rx := RegEx.new()
+	rx.compile("([a-z0-9])([A-Z])")
+	snake = rx.sub(snake, "$1_$2", true).to_lower().replace("-", "_").replace(" ", "_")
+	if snake.begins_with("ui_"):
+		return false
+	for tok in snake.split("_", false):
+		if tok in ["aim", "assist", "center", "centre", "cursor", "recenter", "autoaim", "aimassist"]:
+			return true
+	return false
+
+
 ## Move any built-in aim-assist / center-cursor action bound to Q over to V so it
 ## never fights the [Q] Active Ability keybind.
 func _rebind_conflicting_q_actions() -> int:
 	var rebound := 0
 	for action in InputMap.get_actions():
-		var low := String(action).to_lower()
-		if not (low.contains("aim") or low.contains("assist") or low.contains("center") or low.contains("cursor") or low.contains("recenter")):
+		if not _is_aim_center_action(String(action)):
 			continue
 		var events := InputMap.action_get_events(action)
 		for ev in events:
@@ -275,8 +289,8 @@ func _build_launcher() -> void:
 
 
 ## Start the actual gamemode loop:
-## - tournament_3v3: Starter Draft (pick 1 of 3) -> auto-launch R1 -> win drafts next round -> R5 Boss
-## - pvp_rounds: launch R1 -> after each round, 5-card catch-up draft -> auto-launch next round (FT5 rounds)
+## - tournament_3v3: random Active -> R1 (QF FT5) -> win drafts a passive -> Semi (FT5) -> Final (FT7); loss costs a heart, no draft
+## - pvp_rounds: random Active -> R1 -> loser drafts a catch-up passive -> next round (FT5 each, first to 3 rounds)
 func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	if run_state == null:
 		return "No run state"
@@ -318,19 +332,6 @@ func _round_name(r: int) -> String:
 	return names[clampi(r - 1, 0, names.size() - 1)]
 
 
-func _open_set1_draft(mode_id: String) -> String:
-	_set_num = 1
-	_you_sets = 0
-	_opp_sets = 0
-	if overlay != null:
-		_pending_launch_mode = mode_id
-		var starter_picks: Array = ItemDB.roll_passives(3, [])
-		var title := "pick your starting passive" if mode_id == "tournament_3v3" else "rounds pvp — pick starting passive"
-		overlay.show_draft(starter_picks, run_state.tag_counts(), title)
-		return "Opened starting passive draft for %s" % mode_id
-	return _launch_match_scene(mode_id)
-
-
 func _build_active_roller() -> void:
 	active_roller = ActiveRollerScript.new()
 	active_roller.name = "JVRLActiveRoller"
@@ -370,7 +371,7 @@ func _launch_match_scene(mode_id: String) -> String:
 	var pts: int = run_state.target_points()
 	var sets_needed: int = 1 if is_training else (_sets_to_win_for_round(run_state.round_num) if mode_id == "tournament_3v3" else 1)
 
-	# Only set mode/format rules (3v3, target points, BO1/BO3); preserve all of the
+	# Only set mode/format rules (3v3, target points, sets to win); preserve all of the
 	# user's own GameConfig/Net settings (difficulty, intro, camera, assists, audio, etc.).
 	var cfg_node := get_tree().root.get_node_or_null("GameConfig")
 	if cfg_node != null and is_instance_valid(cfg_node) and not in_steam:
@@ -428,8 +429,7 @@ func _round_banner_title() -> String:
 		return "training  ·  3v3  ·  [q] auto-refill"
 	if run_state.mode == "pvp_rounds":
 		return "rounds pvp  (%d - %d)  ·  ft%d" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds, run_state.target_points()]
-	var bo := "bo1" if _sets_to_win_for_round(run_state.round_num) == 1 else "bo3"
-	return "%s  ·  %s  ·  ft%d" % [_round_name(run_state.round_num).to_lower(), bo, run_state.target_points()]
+	return "%s  ·  bo1  ·  ft%d" % [_round_name(run_state.round_num).to_lower(), run_state.target_points()]
 
 
 func _build_overlay() -> void:
@@ -553,9 +553,8 @@ func _on_round_finished(won: bool) -> void:
 		run_state.best_round = maxi(run_state.best_round, run_state.round_num)
 		run_state.save_meta()
 		_pending_launch_mode = "tournament_3v3"
-		var next_bo := "bo1" if _sets_to_win_for_round(run_state.round_num) == 1 else "bo3"
 		var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-		overlay.show_draft(picks, run_state.tag_counts(), "pick a passive for %s (%s)%s" % [_round_name(run_state.round_num).to_lower(), next_bo, heal_note])
+		overlay.show_draft(picks, run_state.tag_counts(), "pick a passive for %s (ft%d)%s" % [_round_name(run_state.round_num).to_lower(), run_state.target_points(), heal_note])
 	else:
 		run_state.hearts = maxi(0, run_state.hearts - 1)
 		if run_state.hearts <= 0:

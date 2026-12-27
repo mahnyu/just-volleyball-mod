@@ -198,14 +198,14 @@ func _update_q() -> void:
 
 
 func _rebuild() -> void:
-	var set_num := 1
-	if bootstrap != null:
-		set_num = int(bootstrap.get("_set_num"))
-	if run_state.mode == "pvp_rounds":
-		_run_label.text = "rounds %d-%d  ·  set %d" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds, set_num]
+	var pts: int = run_state.target_points()
+	if run_state.mode == "training":
+		_run_label.text = "training  ·  3v3"
+	elif run_state.mode == "pvp_rounds":
+		_run_label.text = "rounds %d-%d  ·  first to 3  ·  ft%d" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds, pts]
 	else:
 		var hearts := "♥".repeat(maxi(0, run_state.hearts)) + "♡".repeat(maxi(0, run_state.max_hearts - run_state.hearts))
-		_run_label.text = "r%d/3  ·  set %d  ·  %s" % [run_state.round_num, set_num, hearts]
+		_run_label.text = "r%d/3  ·  ft%d  ·  %s" % [clampi(run_state.round_num, 1, 3), pts, hearts]
 
 	_style_badge.text = str(run_state.current_style).to_lower()
 
