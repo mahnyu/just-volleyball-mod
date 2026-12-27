@@ -41,9 +41,7 @@ func target_points() -> int:
 		return 5
 	if round_num <= 2:
 		return 5
-	elif round_num == 3:
-		return 7
-	return 9
+	return 7
 
 
 func reset_run() -> void:

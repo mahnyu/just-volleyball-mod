@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 				_rebind_conflicting_q_actions()
 			if path.ends_with("main.tscn") and _in_active_run and vfx != null:
 				var title := _round_banner_title()
-				vfx.banner(title, "Rare" if run_state.round_num < 5 else "Secret")
+				vfx.banner(title, "Rare" if run_state.round_num < 3 else "Secret")
 			if match_hud != null:
 				match_hud.visible = path.ends_with("main.tscn")
 			_update_hud()
@@ -295,7 +295,7 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 		run_state.active_charge = 100.0
 		return _launch_match_scene("training")
 
-	# New run from menu: roll a random Active first, then the Set 1 passive draft.
+	# New run from menu: roll a random Active first, then jump straight into Round 1 (passives only after each round).
 	var in_menu: bool = get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.ends_with("main.tscn")
 	if reset_progress and overlay != null and in_menu:
 		if active_roller != null:
@@ -304,19 +304,17 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 			if active_roller.start_roll(actives):
 				return "Rolling random Active for %s..." % mode_id
 			_roll_pending_mode = ""
-		return _open_set1_draft(mode_id)
 
 	return _launch_match_scene(mode_id)
 
 
-func _sets_to_win_for_round(r: int) -> int:
-	# Qualifiers (R1) & Quarterfinals (R2) = BO1 (1 set)
-	# Semifinals (R3) & Final (R4) = BO3 (2 sets)
-	return 1 if r <= 2 else 2
+func _sets_to_win_for_round(_r: int) -> int:
+	# Short 3-round tournament: QF (R1), Semifinals (R2), Final (R3) are all BO1.
+	return 1
 
 
 func _round_name(r: int) -> String:
-	var names := ["QUALIFIERS", "QUARTERFINALS", "SEMIFINALS", "FINAL"]
+	var names := ["QUARTERFINALS", "SEMIFINALS", "FINAL"]
 	return names[clampi(r - 1, 0, names.size() - 1)]
 
 
@@ -358,7 +356,10 @@ func _on_active_rolled(item: Dictionary) -> void:
 	var mode := _roll_pending_mode
 	_roll_pending_mode = ""
 	if mode != "":
-		_open_set1_draft(mode)
+		_set_num = 1
+		_you_sets = 0
+		_opp_sets = 0
+		_launch_match_scene(mode)
 
 
 func _launch_match_scene(mode_id: String) -> String:
@@ -513,7 +514,7 @@ func _on_round_finished(won: bool) -> void:
 	if run_state.mode == "pvp_rounds":
 		if match_won:
 			run_state.pvp_you_rounds += 1
-			if run_state.pvp_you_rounds >= 5:
+			if run_state.pvp_you_rounds >= 3:
 				_in_active_run = false
 				vfx.banner("rounds victory (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Godly")
 				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
@@ -524,7 +525,7 @@ func _on_round_finished(won: bool) -> void:
 			_launch_match_scene("pvp_rounds")
 		else:
 			run_state.pvp_opp_rounds += 1
-			if run_state.pvp_opp_rounds >= 5:
+			if run_state.pvp_opp_rounds >= 3:
 				_in_active_run = false
 				vfx.banner("ROUNDS DEFEAT (%d-%d)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Secret")
 				_show_toast("Lost the ROUNDS PvP match %d-%d." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
@@ -535,17 +536,17 @@ func _on_round_finished(won: bool) -> void:
 		return
 
 	if match_won:
-		if run_state.round_num >= 4:
+		if run_state.round_num >= 3:
 			_in_active_run = false
 			run_state.champion_wins += 1
-			run_state.best_round = maxi(run_state.best_round, 4)
+			run_state.best_round = maxi(run_state.best_round, 3)
 			vfx.banner("tournament champion!", "Godly")
 			_show_toast("Champion! Wins: %d (style: %s)" % [run_state.champion_wins, run_state.current_style])
 			run_state.save_meta()
 			return
 		# Heart recovery after winning Semifinals (heading into Final!)
 		var heal_note := ""
-		if run_state.round_num == 3 and run_state.hearts < run_state.max_hearts:
+		if run_state.round_num == 2 and run_state.hearts < run_state.max_hearts:
 			run_state.hearts += 1
 			heal_note = " (+1 heart!)"
 		run_state.round_num += 1

@@ -205,7 +205,7 @@ func _rebuild() -> void:
 		_run_label.text = "rounds %d-%d  ·  set %d" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds, set_num]
 	else:
 		var hearts := "♥".repeat(maxi(0, run_state.hearts)) + "♡".repeat(maxi(0, run_state.max_hearts - run_state.hearts))
-		_run_label.text = "r%d/5  ·  set %d  ·  %s" % [run_state.round_num, set_num, hearts]
+		_run_label.text = "r%d/3  ·  set %d  ·  %s" % [run_state.round_num, set_num, hearts]
 
 	_style_badge.text = str(run_state.current_style).to_lower()
 
