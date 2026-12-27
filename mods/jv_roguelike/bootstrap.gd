@@ -561,15 +561,18 @@ func _on_steam_match_started() -> void:
 			vfx.banner("rounds pvp · steam", "Rare")
 
 
-func _on_remote_active_requested(peer_id: String, ability_id: String) -> void:
+func _on_remote_active_requested(peer_id: String, ability_id: String, actor_name: String = "") -> void:
 	if net_sync != null and not net_sync.is_host():
 		return
 	if hook_engine != null and hook_engine.has_method("trigger_remote_active"):
-		var msg: String = hook_engine.trigger_remote_active(ability_id)
+		var msg: String = hook_engine.trigger_remote_active(ability_id, actor_name)
 		_show_toast("[%s] %s" % [peer_id, msg])
 
 
 func _on_remote_draft_picked(peer_id: String, item: Dictionary) -> void:
+	var item_id := str(item.get("id", ""))
+	if hook_engine != null and hook_engine.has_method("register_peer_passive") and item.get("kind", "passive") != "active":
+		hook_engine.register_peer_passive(peer_id, item_id)
 	_show_toast("[%s] drafted: %s" % [peer_id, str(item.get("name", "?"))])
 
 

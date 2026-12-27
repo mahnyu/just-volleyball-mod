@@ -47,6 +47,9 @@ var _prev_strike_vel := Vector3.ZERO
 var _prev_strike_hitter: Node
 var _second_wind_active := false
 var _repulse_armed := false
+var _repulse_side := 1
+var _peer_armed: Dictionary = {}      ## peer_key -> armed active id ("railgun", "knuckle_chaos")
+var _peer_passives: Dictionary = {}   ## peer_key -> Array of passive item IDs
 var _minus_tempo_bot: Node
 var _minus_tempo_timer := 0.0
 var _minus_tempo_jumped := false
@@ -429,7 +432,7 @@ func _handle_strike(seq: int) -> void:
 		return
 	# Iron Repulse intercepts the opponent's next real hit and slams it back down!
 	if int(hitter_side) != my_side:
-		if _repulse_armed and ball_node.get("vel") is Vector3:
+		if _repulse_armed and int(hitter_side) != _repulse_side and ball_node.get("vel") is Vector3:
 			_repulse_armed = false
 			var ov: Vector3 = ball_node.get("vel")
 			var rv := Vector3(ov.x * 0.65, -6.0, -ov.z * 1.25)
@@ -439,7 +442,12 @@ func _handle_strike(seq: int) -> void:
 			_log_line("IRON REPULSE vel %s -> %s" % [str(ov), str(rv)])
 			combo_popup.emit("IRON REPULSE!", Color(1.0, 0.78, 0.22))
 			emit_signal("status_event", "IRON REPULSE slammed it back!")
-		return
+			return
+		# Still apply online remote client's own passives/armed actives if host tracks them!
+		var rem_key := _actor_key(hitter)
+		var rem_has_any: bool = _peer_armed.has(rem_key) or _peer_passives.has(rem_key)
+		if not rem_has_any:
+			return
 
 	var raw_vel = ball_node.get("vel")
 	if not (raw_vel is Vector3):
@@ -485,7 +493,7 @@ func _handle_strike(seq: int) -> void:
 		_last_passer_is_bot = is_bot
 
 	# Item: Double Impact (2nd+ touch attacks only — never rocket upward pops!)
-	if touches >= 2 and vel.y < 2.0 and run_state.has_item("double_impact"):
+	if touches >= 2 and vel.y < 2.0 and _has_passive_for(hitter, "double_impact"):
 		mult *= 1.25
 		ball_node.set("hitstop_left", 0.08)
 		last_strike_tags.append("one_two")
@@ -493,7 +501,7 @@ func _handle_strike(seq: int) -> void:
 		chips.append(["DOUBLE IMPACT x1.25", Color(0.25, 0.85, 1.0)])
 
 	# Item: Counter-Punch (1st-touch dig charges next attack x1.30 + hitstop)
-	if touches == 1 and dig_w > 0.1 and run_state.has_item("counter_punch"):
+	if touches == 1 and dig_w > 0.1 and _has_passive_for(hitter, "counter_punch"):
 		_counter_charged = true
 		notes.append("Counter-Punch charged!")
 		chips.append(["COUNTER READY", Color(0.45, 0.95, 0.80)])
@@ -518,7 +526,7 @@ func _handle_strike(seq: int) -> void:
 		chips.append(["SECOND WIND x1.15", Color(0.45, 0.95, 0.80)])
 
 	# Item: Spin Doctor (clean lateral curve on serves & attacks)
-	if run_state.has_item("curve_master") and (touches >= 2 or hitter.get("serving") == true):
+	if _has_passive_for(hitter, "curve_master") and (touches >= 2 or hitter.get("serving") == true):
 		var cdir := -1.0 if vel.x >= 0.0 else 1.0
 		ball_node.set("curve", cdir * 2.6)
 		notes.append("SPIN DOCTOR")
@@ -559,25 +567,33 @@ func _handle_strike(seq: int) -> void:
 	var before_dive_g = ball_node.get("dive_g")
 	var active_applied := false
 
-	# Armed Active Abilities (rule-breaking, unmistakable)
-	if is_me and _active_armed == "railgun":
+	# Armed Active Abilities (local OR remote peer tracked by host)
+	var hitter_key := _actor_key(hitter)
+	var armed_for_hitter: String = _active_armed if is_me else str(_peer_armed.get(hitter_key, ""))
+	if armed_for_hitter == "railgun":
 		mult *= 1.40
 		vel.y -= 2.0
 		ball_node.set("tip_drop", true)
 		ball_node.set("hitstop_left", 0.14)
-		_active_armed = ""
+		if is_me:
+			_active_armed = ""
+		else:
+			_peer_armed.erase(hitter_key)
 		active_applied = true
 		notes.append("RAILGUN x1.40!")
 		state = "block_breaker"
 		fx_label = "RAILGUN!"
 		fx_color = Color(1.0, 0.18, 0.28)
 		fx_strength = 1.6
-	elif is_me and _active_armed == "knuckle_chaos":
+	elif armed_for_hitter == "knuckle_chaos":
 		ball_node.set("float_serve", true)
 		ball_node.set("curve", 6.5)
 		_knuckle_timer = 2.0
 		_knuckle_phase = 0.0
-		_active_armed = ""
+		if is_me:
+			_active_armed = ""
+		else:
+			_peer_armed.erase(hitter_key)
 		active_applied = true
 		notes.append("KNUCKLE CHAOS!")
 		state = "curve"
@@ -586,7 +602,7 @@ func _handle_strike(seq: int) -> void:
 		fx_strength = 1.1
 
 	# Item: Slam Dunk (steep kill angle that still clears the net)
-	var slam: bool = run_state.has_item("slam_dunk") and vel.y < 1.5 and touches >= 2
+	var slam: bool = _has_passive_for(hitter, "slam_dunk") and vel.y < 1.5 and touches >= 2
 	if slam:
 		ball_node.set("tip_drop", true)
 		ball_node.set("dive_g", _default_dive_g * 1.45)
@@ -782,26 +798,59 @@ func trigger_active_ability() -> String:
 	if not _has_ball_authority():
 		run_state.active_charge = 0.0
 		if net_sync != null and is_instance_valid(net_sync):
-			net_sync.send_active_request(ability)
+			var aname := str(local_player.name) if local_player != null and is_instance_valid(local_player) else ""
+			net_sync.send_active_request(ability, aname)
 		_announce_active(ability)
 		return "Requested %s (sent to host)" % run_state.active_ability_name
 	run_state.active_charge = 0.0
 	_announce_active(ability)
+	return _execute_active(ability, local_player, true)
 
+
+## Register a remote Steam client's drafted passive so host applies it on their hits.
+func register_peer_passive(peer_key: String, item_id: String) -> void:
+	if peer_key == "" or item_id == "":
+		return
+	if not _peer_passives.has(peer_key):
+		_peer_passives[peer_key] = []
+	var arr: Array = _peer_passives[peer_key]
+	if not arr.has(item_id):
+		arr.append(item_id)
+
+
+func _actor_key(actor: Node) -> String:
+	return str(actor.name) if actor != null and is_instance_valid(actor) else ""
+
+
+func _has_passive_for(actor: Node, item_id: String) -> bool:
+	if actor == local_player:
+		return run_state != null and run_state.has_item(item_id)
+	var key := _actor_key(actor)
+	if _peer_passives.has(key):
+		return (_peer_passives[key] as Array).has(item_id)
+	# Local/offline CPU teammates share the local team's passive pool
+	if local_player != null and is_instance_valid(local_player) and actor != null and is_instance_valid(actor):
+		if int(actor.get("team_side")) == int(local_player.get("team_side")) and bool(actor.get("is_bot")):
+			return run_state != null and run_state.has_item(item_id)
+	return false
+
+
+func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
+	if actor == null or not is_instance_valid(actor):
+		actor = _find_local_player()
+	var akey := _actor_key(actor)
+	var aside := int(actor.get("team_side")) if actor != null and actor.get("team_side") != null else 1
 	match ability:
 		"flash_step":
-			if local_player == null or not is_instance_valid(local_player):
-				local_player = _find_local_player()
-			if local_player is Node3D and is_instance_valid(local_player) and ball_node is Node3D and is_instance_valid(ball_node):
-				var lp := local_player as Node3D
+			if actor is Node3D and is_instance_valid(actor) and ball_node is Node3D and is_instance_valid(ball_node):
+				var lp := actor as Node3D
 				var dest: Vector3 = (ball_node as Node3D).global_position
 				var pred_valid = ball_node.get("predicted_landing_valid")
 				var pred = ball_node.get("predicted_landing")
 				if pred_valid == true and pred is Vector3:
 					dest = pred
-				var my_s := int(lp.get("team_side")) if lp.get("team_side") != null else 1
 				var clamped_x := clampf(dest.x, -5.8, 5.8)
-				var clamped_z := clampf(dest.z, 0.8, 10.5) if my_s >= 0 else clampf(dest.z, -10.5, -0.8)
+				var clamped_z := clampf(dest.z, 0.8, 10.5) if aside >= 0 else clampf(dest.z, -10.5, -0.8)
 				var before_p := lp.global_position
 				lp.global_position = Vector3(clamped_x, before_p.y, clamped_z)
 				if lp is CharacterBody3D:
@@ -810,10 +859,8 @@ func trigger_active_ability() -> String:
 				return "FLASH STEP!"
 			return "FLASH STEP (no match)"
 		"tractor_pull":
-			if local_player == null or not is_instance_valid(local_player):
-				local_player = _find_local_player()
-			if local_player is Node3D and is_instance_valid(local_player) and ball_node is Node3D and is_instance_valid(ball_node):
-				var lp := local_player as Node3D
+			if actor is Node3D and is_instance_valid(actor) and ball_node is Node3D and is_instance_valid(ball_node):
+				var lp := actor as Node3D
 				var b := ball_node as Node3D
 				var target := lp.global_position + Vector3(0, 1.8, 0)
 				var before_vel = ball_node.get("vel")
@@ -849,21 +896,26 @@ func trigger_active_ability() -> String:
 			_log_line("TIME-FREEZE SET time_scale=0.45 dive_g=0.25")
 			return "TIME-FREEZE SET!"
 		"railgun":
-			_active_armed = "railgun"
+			if is_local:
+				_active_armed = "railgun"
+			elif akey != "":
+				_peer_armed[akey] = "railgun"
 			return "RAILGUN armed for next spike!"
 		"knuckle_chaos":
-			_active_armed = "knuckle_chaos"
+			if is_local:
+				_active_armed = "knuckle_chaos"
+			elif akey != "":
+				_peer_armed[akey] = "knuckle_chaos"
 			return "KNUCKLE CHAOS armed for next hit!"
 		"turbo_tempo":
-			return _trigger_minus_tempo()
+			return _trigger_minus_tempo(actor)
 		"brick_wall":
 			_repulse_armed = true
+			_repulse_side = aside
 			return "IRON REPULSE armed for next opponent hit!"
 		"sky_walk":
-			if local_player == null or not is_instance_valid(local_player):
-				local_player = _find_local_player()
-			if local_player is CharacterBody3D and is_instance_valid(local_player):
-				var sw := local_player as CharacterBody3D
+			if actor is CharacterBody3D and is_instance_valid(actor):
+				var sw := actor as CharacterBody3D
 				var fwd := -sw.global_transform.basis.z
 				fwd.y = 0.0
 				if fwd.length() > 0.1:
@@ -873,36 +925,43 @@ func trigger_active_ability() -> String:
 				sw.velocity.z += fwd.z
 			return "AIR STEP!"
 		"boom_jump":
-			if local_player == null or not is_instance_valid(local_player):
-				local_player = _find_local_player()
-			if local_player != null and is_instance_valid(local_player):
-				var cap_before = local_player.get("jump_charge_cap")
-				local_player.set("jump_charge_cap", 1.65)
-				if local_player is CharacterBody3D:
-					var vy_before: float = local_player.velocity.y
-					_boom_vy = maxf(vy_before, 12.5)
-					local_player.velocity.y = _boom_vy
-					_boom_frames = 5
+			if actor != null and is_instance_valid(actor):
+				var cap_before = actor.get("jump_charge_cap")
+				actor.set("jump_charge_cap", 1.65)
+				if actor is CharacterBody3D:
+					var vy_before: float = actor.velocity.y
+					if is_local:
+						_boom_vy = maxf(vy_before, 12.5)
+						_boom_frames = 5
+					actor.velocity.y = maxf(vy_before, 12.5)
 					_log_line("BOOM JUMP vel.y %.2f -> %.2f | jump_charge_cap %s -> %s" % [
-						vy_before, local_player.velocity.y, str(cap_before), str(local_player.get("jump_charge_cap"))])
+						vy_before, actor.velocity.y, str(cap_before), str(actor.get("jump_charge_cap"))])
 			else:
-				_log_line("BOOM JUMP: no local player found")
-			_active_timer = 2.0
-			_active_armed = "boom_jump"
+				_log_line("BOOM JUMP: no actor found")
+			if is_local:
+				_active_timer = 2.0
+				_active_armed = "boom_jump"
 			return "BOOM JUMP!"
 		_:
-			_active_armed = "railgun"
+			if is_local:
+				_active_armed = "railgun"
+			elif akey != "":
+				_peer_armed[akey] = "railgun"
 			return "RAILGUN armed for next spike!"
 
 
-func _trigger_minus_tempo() -> String:
+func _trigger_minus_tempo(requester: Node = null) -> String:
 	_refresh_team_players()
 	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
 		return "MINUS TEMPO (no ball)"
+	var req := requester if requester != null and is_instance_valid(requester) else local_player
+	var req_side := int(req.get("team_side")) if req != null and req.get("team_side") != null else 1
 	var best_bot: Node = null
 	var best_z := INF
-	for p in _team_players:
-		if not is_instance_valid(p) or p == local_player or not bool(p.get("is_bot")):
+	for p in _all_players():
+		if not is_instance_valid(p) or p == req or not bool(p.get("is_bot")):
+			continue
+		if int(p.get("team_side")) != req_side:
 			continue
 		if p is Node3D:
 			var d := absf((p as Node3D).global_position.z)
@@ -949,21 +1008,23 @@ func _tick_minus_tempo_bot() -> void:
 		_log_line("MINUS TEMPO bot %s jumped (dist=%.2f vy=%.1f)" % [str(bot.name), dist, bot.velocity.y])
 
 
-## Host-side handler for a remote Steam client's [Q] active request.
-func trigger_remote_active(ability_id: String) -> String:
+## Host-side handler for a remote Steam client's [Q] active request (supports all 9 actives).
+func trigger_remote_active(ability_id: String, actor_name: String = "") -> String:
 	if not _has_ball_authority():
 		return "ignored (no authority)"
-	_log_line("trigger_remote_active id=%s" % ability_id)
-	match ability_id:
-		"brick_wall":
-			_repulse_armed = true
-			return "Remote IRON REPULSE armed!"
-		"time_freeze_set":
-			Engine.time_scale = 0.45
-			_slowmo_timer = 0.9
-			return "Remote TIME-FREEZE SET!"
-		_:
-			return "Remote %s requested" % ability_id
+	var actor: Node = null
+	if actor_name != "":
+		for p in _all_players():
+			if str(p.name) == actor_name:
+				actor = p
+				break
+	if actor == null:
+		for p in _all_players():
+			if p != local_player and not bool(p.get("is_bot")):
+				actor = p
+				break
+	_log_line("trigger_remote_active id=%s actor=%s" % [ability_id, str(actor.name) if actor != null else "null"])
+	return _execute_active(ability_id, actor, false)
 
 
 func _announce_active(ability_id: String) -> void:

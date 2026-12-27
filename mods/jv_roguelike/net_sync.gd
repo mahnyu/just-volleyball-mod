@@ -6,7 +6,7 @@ extends Node
 ## graceful local fallback when Net doesn't expose a public custom-event sender).
 
 signal sync_event(msg: String)
-signal remote_active_requested(peer_id: String, ability_id: String)
+signal remote_active_requested(peer_id: String, ability_id: String, actor_name: String)
 signal remote_draft_picked(peer_id: String, item: Dictionary)
 signal remote_banner(label: String, tier: String)
 signal remote_style(style_name: String)
@@ -174,8 +174,8 @@ func broadcast(kind: String, data: Dictionary) -> bool:
 	return false
 
 
-func send_active_request(ability_id: String) -> bool:
-	return broadcast("active", {"ability": ability_id})
+func send_active_request(ability_id: String, actor_name: String = "") -> bool:
+	return broadcast("active", {"ability": ability_id, "actor": actor_name})
 
 
 func send_draft_pick(item: Dictionary) -> bool:
@@ -222,8 +222,9 @@ func _handle_incoming(peer_id: String, payload) -> void:
 	match kind:
 		"active":
 			var ab := str(data.get("ability", ""))
+			var actor := str(data.get("actor", ""))
 			if ab != "":
-				remote_active_requested.emit(peer_id, ab)
+				remote_active_requested.emit(peer_id, ab, actor)
 				sync_event.emit("Remote [%s] requested %s" % [peer_id, ab])
 		"draft":
 			var item: Dictionary = data.get("item", {}) if data.get("item") is Dictionary else {}
