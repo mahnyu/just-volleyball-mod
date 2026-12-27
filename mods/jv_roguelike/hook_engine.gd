@@ -889,7 +889,10 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 			if actor is Node3D and is_instance_valid(actor) and ball_node is Node3D and is_instance_valid(ball_node):
 				var lp := actor as Node3D
 				var b := ball_node as Node3D
-				var target := lp.global_position + Vector3(0, 1.8, 0)
+				# Clamp target strictly inbounds on the actor's own half so standing outside can't yank balls out.
+				var tx := clampf(lp.global_position.x, -4.2, 4.2)
+				var tz := clampf(lp.global_position.z, 0.8, 8.6) if aside >= 0 else clampf(lp.global_position.z, -8.6, -0.8)
+				var target := Vector3(tx, lp.global_position.y + 1.8, tz)
 				var before_vel = ball_node.get("vel")
 				var delta_pos := target - b.global_position
 				var horiz := Vector2(delta_pos.x, delta_pos.z)
@@ -905,8 +908,8 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 				ball_node.set("down", false)
 				ball_node.set("vel", pull_vel)
 				_just_bounced = false
-				_log_line("TRACTOR PULL b=%s -> p=%s (dist=%.2f) vel %s -> %s" % [
-					str(b.global_position), str(lp.global_position), dist, str(before_vel), str(pull_vel)])
+				_log_line("TRACTOR PULL b=%s -> inbounds=%s (player=%s dist=%.2f) vel %s -> %s" % [
+					str(b.global_position), str(target), str(lp.global_position), dist, str(before_vel), str(pull_vel)])
 				return "TRACTOR PULL!"
 			return "TRACTOR PULL (no ball)"
 		"time_freeze_set":
