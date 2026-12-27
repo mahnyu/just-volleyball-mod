@@ -20,7 +20,7 @@ const ITEMS := [
 		"tier": "Common",
 		"category": "Ball Overhaul",
 		"tags": ["Spike"],
-		"desc": "Downward spikes crush steep (tip_drop + 2.0x gravity + -5.0 vel.y)."
+		"desc": "Downward spikes crush steeper (tip_drop + 1.45x gravity + -2.5 vel.y)."
 	},
 	{
 		"id": "magnet_hands",
@@ -36,7 +36,7 @@ const ITEMS := [
 		"tier": "Uncommon",
 		"category": "Ball Overhaul",
 		"tags": ["Spike", "Set"],
-		"desc": "2nd+ touch attacks blast at x1.45 velocity with heavy hitstop."
+		"desc": "2nd+ touch downward attacks blast at x1.25 velocity with heavy hitstop."
 	},
 	{
 		"id": "ghost_touch",
@@ -134,7 +134,7 @@ const ITEMS := [
 		"tier": "Godly",
 		"category": "Active [Q]",
 		"tags": ["Spike"],
-		"desc": "Next strike fires at x1.75 velocity with heavy hitstop & downward crush."
+		"desc": "Next strike fires at x1.40 velocity (capped at 40 m/s) with heavy hitstop & crush."
 	},
 	{
 		"id": "flash_step",
@@ -143,7 +143,7 @@ const ITEMS := [
 		"tier": "Rare",
 		"category": "Active [Q]",
 		"tags": ["Jump", "Defense"],
-		"desc": "Instantly dashes you to the ball's predicted landing spot with a hop."
+		"desc": "Dashes to the ball's predicted landing on your side with an upward hop."
 	},
 	{
 		"id": "tractor_pull",

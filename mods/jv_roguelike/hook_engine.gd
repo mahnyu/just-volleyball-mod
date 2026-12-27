@@ -13,6 +13,7 @@ signal active_triggered(ability_id: String, label: String, tier: String)
 signal ball_state_changed(state_name: String)
 
 const ItemDB = preload("items.gd")
+const MAX_BALL_SPEED := 40.0
 
 var run_state
 var net_sync: Node
@@ -483,13 +484,13 @@ func _handle_strike(seq: int) -> void:
 	if touches == 1:
 		_last_passer_is_bot = is_bot
 
-	# Item: Double Impact (2nd+ touch attacks blast harder with hitstop)
-	if touches >= 2 and run_state.has_item("double_impact"):
-		mult *= 1.45
+	# Item: Double Impact (2nd+ touch attacks only — never rocket upward pops!)
+	if touches >= 2 and vel.y < 2.0 and run_state.has_item("double_impact"):
+		mult *= 1.25
 		ball_node.set("hitstop_left", 0.08)
 		last_strike_tags.append("one_two")
-		notes.append("DOUBLE IMPACT x1.45")
-		chips.append(["DOUBLE IMPACT x1.45", Color(0.25, 0.85, 1.0)])
+		notes.append("DOUBLE IMPACT x1.25")
+		chips.append(["DOUBLE IMPACT x1.25", Color(0.25, 0.85, 1.0)])
 
 	# Item: Counter-Punch (1st-touch dig charges next attack x1.30 + hitstop)
 	if touches == 1 and dig_w > 0.1 and run_state.has_item("counter_punch"):
@@ -559,13 +560,13 @@ func _handle_strike(seq: int) -> void:
 
 	# Armed Active Abilities (rule-breaking, unmistakable)
 	if is_me and _active_armed == "railgun":
-		mult *= 1.75
-		vel.y -= 3.5
+		mult *= 1.40
+		vel.y -= 2.0
 		ball_node.set("tip_drop", true)
 		ball_node.set("hitstop_left", 0.14)
 		_active_armed = ""
 		active_applied = true
-		notes.append("RAILGUN x1.75!")
+		notes.append("RAILGUN x1.40!")
 		state = "block_breaker"
 		fx_label = "RAILGUN!"
 		fx_color = Color(1.0, 0.18, 0.28)
@@ -608,12 +609,12 @@ func _handle_strike(seq: int) -> void:
 		fx_color = Color(1.0, 0.82, 0.22)
 		fx_strength = 1.0
 
-	# Item: Slam Dunk (steep kill angle + 2.0x gravity + tip_drop)
+	# Item: Slam Dunk (steep kill angle that still clears the net)
 	var slam: bool = run_state.has_item("slam_dunk") and vel.y < 1.5 and touches >= 2
 	if slam:
 		ball_node.set("tip_drop", true)
-		ball_node.set("dive_g", _default_dive_g * 2.0)
-		vel.y = minf(vel.y - 5.0, -7.5)
+		ball_node.set("dive_g", _default_dive_g * 1.45)
+		vel.y = maxf(vel.y - 2.5, -18.5)
 		notes.append("SLAM DUNK")
 		if state == "normal":
 			state = "meteor"
@@ -622,8 +623,13 @@ func _handle_strike(seq: int) -> void:
 			fx_strength = 1.25
 
 	if absf(mult - 1.0) > 0.01:
-		ball_node.set("vel", vel * mult)
+		var out_vel: Vector3 = vel * mult
+		if out_vel.length() > MAX_BALL_SPEED:
+			out_vel = out_vel.normalized() * MAX_BALL_SPEED
+		ball_node.set("vel", out_vel)
 	elif slam or vel_dirty:
+		if vel.length() > MAX_BALL_SPEED:
+			vel = vel.normalized() * MAX_BALL_SPEED
 		ball_node.set("vel", vel)
 
 	if active_applied or slam or vel_dirty or absf(mult - 1.0) > 0.01:
@@ -817,8 +823,11 @@ func trigger_active_ability() -> String:
 				var pred = ball_node.get("predicted_landing")
 				if pred_valid == true and pred is Vector3:
 					dest = pred
+				var my_s := int(lp.get("team_side")) if lp.get("team_side") != null else 1
+				var clamped_x := clampf(dest.x, -5.8, 5.8)
+				var clamped_z := clampf(dest.z, 0.8, 10.5) if my_s >= 0 else clampf(dest.z, -10.5, -0.8)
 				var before_p := lp.global_position
-				lp.global_position = Vector3(dest.x, before_p.y, dest.z)
+				lp.global_position = Vector3(clamped_x, before_p.y, clamped_z)
 				if lp is CharacterBody3D:
 					(lp as CharacterBody3D).velocity.y = maxf((lp as CharacterBody3D).velocity.y, 6.0)
 				_log_line("FLASH STEP %s -> %s" % [str(before_p), str(lp.global_position)])
@@ -906,7 +915,11 @@ func trigger_active_ability() -> String:
 			if local_player is Node3D and is_instance_valid(local_player) and ball_node is Node3D and is_instance_valid(ball_node):
 				var bs := local_player as Node3D
 				var bp := (ball_node as Node3D).global_position
-				bs.global_position = bs.global_position.lerp(Vector3(bp.x, bs.global_position.y, bp.z), 0.40)
+				var my_s2 := int(bs.get("team_side")) if bs.get("team_side") != null else 1
+				var next_p := bs.global_position.lerp(Vector3(bp.x, bs.global_position.y, bp.z), 0.40)
+				next_p.x = clampf(next_p.x, -5.8, 5.8)
+				next_p.z = clampf(next_p.z, 0.8, 10.5) if my_s2 >= 0 else clampf(next_p.z, -10.5, -0.8)
+				bs.global_position = next_p
 				bs.set("dive_cooldown", 0.0)
 			return "EMERGENCY DIVE!"
 		"boom_jump":
