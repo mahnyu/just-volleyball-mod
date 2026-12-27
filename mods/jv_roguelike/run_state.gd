@@ -17,6 +17,8 @@ var active_ability_name := "Railgun"
 var active_charge := 100.0
 var pvp_you_rounds := 0
 var pvp_opp_rounds := 0
+var best_round := 1
+var champion_wins := 0
 
 
 func has_item(item_id: String) -> bool:
@@ -33,13 +35,15 @@ func toggle_mode() -> String:
 
 
 func target_points() -> int:
+	if mode == "training":
+		return 99
 	if mode == "pvp_rounds":
 		return 5
 	if round_num <= 2:
 		return 5
-	elif round_num <= 4:
+	elif round_num == 3:
 		return 7
-	return 11
+	return 9
 
 
 func reset_run() -> void:
@@ -90,7 +94,9 @@ func save_meta() -> void:
 		f.store_string(JSON.stringify({
 			"unlocked_styles": unlocked_styles,
 			"last_style": current_style,
-			"last_round": round_num
+			"last_round": round_num,
+			"best_round": best_round,
+			"champion_wins": champion_wins
 		}, "\t"))
 		f.close()
 
@@ -103,5 +109,8 @@ func load_meta() -> void:
 		return
 	var parsed = JSON.parse_string(f.get_as_text())
 	f.close()
-	if parsed is Dictionary and parsed.has("unlocked_styles"):
-		unlocked_styles = Array(parsed["unlocked_styles"])
+	if parsed is Dictionary:
+		if parsed.has("unlocked_styles"):
+			unlocked_styles = Array(parsed["unlocked_styles"])
+		best_round = int(parsed.get("best_round", 1))
+		champion_wins = int(parsed.get("champion_wins", 0))

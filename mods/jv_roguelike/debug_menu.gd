@@ -116,6 +116,12 @@ func _build_ui() -> void:
 	bp.custom_minimum_size = Vector2(0, 38)
 	bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lg.add_child(bp)
+	var btr := _btn("TRAINING", func():
+		if bootstrap != null and bootstrap.has_method("start_gamemode"):
+			_toast(str(bootstrap.call("start_gamemode", "training", true))), Color(0.22, 0.65, 0.42))
+	btr.custom_minimum_size = Vector2(0, 38)
+	btr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lg.add_child(btr)
 	col.add_child(lg)
 
 	var qg := HBoxContainer.new()

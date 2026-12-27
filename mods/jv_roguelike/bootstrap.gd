@@ -208,8 +208,8 @@ func _build_launcher() -> void:
 	bar.anchor_right = 0.5
 	bar.anchor_top = 1.0
 	bar.anchor_bottom = 1.0
-	bar.offset_left = -260.0
-	bar.offset_right = 260.0
+	bar.offset_left = -315.0
+	bar.offset_right = 315.0
 	bar.offset_top = -88.0
 	bar.offset_bottom = -20.0
 	bar.add_theme_stylebox_override("panel", UiTheme.make_shell_box(10))
@@ -222,17 +222,24 @@ func _build_launcher() -> void:
 
 	var t_btn := Button.new()
 	t_btn.text = "3v3 tournament"
-	t_btn.custom_minimum_size = Vector2(220, 44)
-	UiTheme.apply_button(t_btn, UiTheme.BLUE, 17, 999, 8)
+	t_btn.custom_minimum_size = Vector2(205, 44)
+	UiTheme.apply_button(t_btn, UiTheme.BLUE, 16, 999, 8)
 	t_btn.pressed.connect(func(): start_gamemode("tournament_3v3", true))
 	row.add_child(t_btn)
 
 	var p_btn := Button.new()
 	p_btn.text = "rounds pvp"
-	p_btn.custom_minimum_size = Vector2(220, 44)
-	UiTheme.apply_button(p_btn, UiTheme.PINK, 17, 999, 8)
+	p_btn.custom_minimum_size = Vector2(180, 44)
+	UiTheme.apply_button(p_btn, UiTheme.PINK, 16, 999, 8)
 	p_btn.pressed.connect(func(): start_gamemode("pvp_rounds", true))
 	row.add_child(p_btn)
+
+	var tr_btn := Button.new()
+	tr_btn.text = "training"
+	tr_btn.custom_minimum_size = Vector2(170, 44)
+	UiTheme.apply_button(tr_btn, UiTheme.MINT, 16, 999, 8)
+	tr_btn.pressed.connect(func(): start_gamemode("training", true))
+	row.add_child(tr_btn)
 
 
 ## Start the actual gamemode loop:
@@ -250,6 +257,11 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 		debug_menu.set_open(false)
 	if launcher_layer != null:
 		launcher_layer.visible = false
+
+	# Training mode skips the random roller and goes straight into 3v3 practice with instant [Q].
+	if mode_id == "training":
+		run_state.active_charge = 100.0
+		return _launch_match_scene("training")
 
 	# New run from menu: roll a random Active first, then the Set 1 passive draft.
 	var in_menu: bool = get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.ends_with("main.tscn")
@@ -314,8 +326,9 @@ func _on_active_rolled(item: Dictionary) -> void:
 
 func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
+	var is_training := (mode_id == "training")
 	var pts: int = run_state.target_points()
-	var sets_needed: int = _sets_to_win_for_round(run_state.round_num) if mode_id == "tournament_3v3" else 1
+	var sets_needed: int = 1 if is_training else (_sets_to_win_for_round(run_state.round_num) if mode_id == "tournament_3v3" else 1)
 
 	# Only set mode/format rules (3v3, target points, BO1/BO3); preserve all of the
 	# user's own GameConfig/Net settings (difficulty, intro, camera, assists, audio, etc.).
@@ -328,7 +341,11 @@ func _launch_match_scene(mode_id: String) -> String:
 	var net_node := get_tree().root.get_node_or_null("Net")
 	if net_node != null and is_instance_valid(net_node):
 		net_node.set("active", false)
-		net_node.set("practice", false)
+		net_node.set("practice", is_training)
+		if is_training:
+			net_node.set("practice_size", 6)
+			net_node.set("practice_live", true)
+			net_node.set("practice_shared", false)
 		net_node.set("team_size", 3)
 		net_node.set("rule_points", pts)
 		net_node.set("rule_sets", sets_needed)
@@ -339,7 +356,7 @@ func _launch_match_scene(mode_id: String) -> String:
 	if launcher_layer != null:
 		launcher_layer.visible = false
 
-	var label := "3v3 Tournament" if mode_id == "tournament_3v3" else "ROUNDS PvP"
+	var label := "Training (3v3)" if is_training else ("3v3 Tournament" if mode_id == "tournament_3v3" else "ROUNDS PvP")
 	_log("Launching gamemode -> %s (pts=%d, round=%d)" % [label, run_state.target_points(), run_state.round_num])
 	_update_hud("Launching %s..." % label)
 
@@ -353,10 +370,12 @@ func _launch_match_scene(mode_id: String) -> String:
 
 
 func _round_banner_title() -> String:
+	if run_state.mode == "training":
+		return "training  ·  3v3  ·  [q] auto-refill"
 	if run_state.mode == "pvp_rounds":
-		return "ROUNDS PvP  (%d - %d)  ·  FT5" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds]
-	var bo := "BO1" if _sets_to_win_for_round(run_state.round_num) == 1 else "BO3"
-	return "%s  ·  %s  ·  FT%d" % [_round_name(run_state.round_num), bo, run_state.target_points()]
+		return "rounds pvp  (%d - %d)  ·  ft%d" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds, run_state.target_points()]
+	var bo := "bo1" if _sets_to_win_for_round(run_state.round_num) == 1 else "bo3"
+	return "%s  ·  %s  ·  ft%d" % [_round_name(run_state.round_num).to_lower(), bo, run_state.target_points()]
 
 
 func _build_overlay() -> void:
@@ -418,6 +437,8 @@ func _toggle_draft_preview() -> void:
 
 
 func _on_round_finished(won: bool) -> void:
+	if run_state.mode == "training":
+		return
 	var sets_needed: int = _sets_to_win_for_round(run_state.round_num) if run_state.mode == "tournament_3v3" else 1
 	if won:
 		_you_sets += 1
@@ -462,15 +483,24 @@ func _on_round_finished(won: bool) -> void:
 	if match_won:
 		if run_state.round_num >= 4:
 			_in_active_run = false
-			vfx.banner("TOURNAMENT CHAMPION!", "Godly")
-			_show_toast("Run complete! Beat the Final with %s." % run_state.current_style)
+			run_state.champion_wins += 1
+			run_state.best_round = maxi(run_state.best_round, 4)
+			vfx.banner("tournament champion!", "Godly")
+			_show_toast("Champion! Wins: %d (style: %s)" % [run_state.champion_wins, run_state.current_style])
 			run_state.save_meta()
 			return
+		# Heart recovery after winning Semifinals (heading into Final!)
+		var heal_note := ""
+		if run_state.round_num == 3 and run_state.hearts < run_state.max_hearts:
+			run_state.hearts += 1
+			heal_note = " (+1 heart!)"
 		run_state.round_num += 1
+		run_state.best_round = maxi(run_state.best_round, run_state.round_num)
+		run_state.save_meta()
 		_pending_launch_mode = "tournament_3v3"
 		var next_bo := "bo1" if _sets_to_win_for_round(run_state.round_num) == 1 else "bo3"
 		var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-		overlay.show_draft(picks, run_state.tag_counts(), "pick a passive for %s (%s)" % [_round_name(run_state.round_num).to_lower(), next_bo])
+		overlay.show_draft(picks, run_state.tag_counts(), "pick a passive for %s (%s)%s" % [_round_name(run_state.round_num).to_lower(), next_bo, heal_note])
 	else:
 		run_state.hearts = maxi(0, run_state.hearts - 1)
 		if run_state.hearts <= 0:

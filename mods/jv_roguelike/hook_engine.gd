@@ -110,6 +110,9 @@ func _process(delta: float) -> void:
 		if _active_timer <= 0.0:
 			_on_active_expired()
 
+	if run_state != null and run_state.mode == "training" and run_state.active_charge < 100.0:
+		run_state.active_charge = minf(100.0, run_state.active_charge + delta * 125.0)
+
 	if main_node == null or not is_instance_valid(main_node):
 		return
 
