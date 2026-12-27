@@ -540,8 +540,8 @@ func _handle_strike(seq: int) -> void:
 		notes.append("FEVER x1.20")
 		chips.append(["FEVER x1.20", Color(1.0, 0.84, 0.20)])
 
-	# Item: BFFs! strong teammate power boost
-	if is_bot and run_state.has_item("bffs"):
+	# Item: BFFs! strong teammate attack power boost (attacks only — never blast passes/sets!)
+	if is_bot and run_state.has_item("bffs") and touches >= 2 and vel.y < 1.5:
 		mult *= 1.40
 		notes.append("BFFs x1.40")
 		chips.append(["BFFs x1.40", Color(0.55, 0.95, 0.60)])
@@ -677,6 +677,8 @@ func _reassert_pending() -> void:
 			_log_line("REASSERT vel %s -> %s" % [str(cur_vel), str(want_vel)])
 			ball_node.set("vel", want_vel)
 	for k in ["curve", "dive_g"]:
+		if k == "curve" and _knuckle_timer > 0.0:
+			continue
 		var cur = ball_node.get(k)
 		var want = _pending_apply[k]
 		if cur != null and want != null and not is_equal_approx(float(cur), float(want)):

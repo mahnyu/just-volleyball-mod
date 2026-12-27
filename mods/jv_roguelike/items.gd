@@ -60,7 +60,7 @@ const ITEMS := [
 		"tier": "Uncommon",
 		"category": "Squad",
 		"tags": ["Squad"],
-		"desc": "Both CPU teammates blast at x1.40 power with unlimited stamina & +35% jump cap."
+		"desc": "Both CPU teammates blast attacks at x1.40 power (passes/sets untouched) + unlimited stamina."
 	},
 	{
 		"id": "block_hang_time",
