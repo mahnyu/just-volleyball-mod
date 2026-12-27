@@ -489,12 +489,13 @@ func _on_round_finished(won: bool) -> void:
 			run_state.pvp_you_rounds += 1
 			if run_state.pvp_you_rounds >= 5:
 				_in_active_run = false
-				vfx.banner("ROUNDS VICTORY (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Godly")
+				vfx.banner("rounds victory (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Godly")
 				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
-			_pending_launch_mode = "pvp_rounds"
-			var picks_w: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-			overlay.show_draft(picks_w, run_state.tag_counts(), "match won (%d-%d) — pick a passive" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			# True ROUNDS rule: winner does NOT draft — only the loser gets a catch-up passive.
+			vfx.banner("round won (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Rare")
+			_show_toast("Round won (%d-%d)! Next round starts." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			_launch_match_scene("pvp_rounds")
 		else:
 			run_state.pvp_opp_rounds += 1
 			if run_state.pvp_opp_rounds >= 5:
@@ -536,11 +537,10 @@ func _on_round_finished(won: bool) -> void:
 			_show_toast("Run Over at %s — click 3v3 Tournament to retry!" % _round_name(run_state.round_num))
 			run_state.reset_run()
 		else:
-			vfx.banner("MATCH LOST — %d HEARTS LEFT" % run_state.hearts, "Rare")
+			# No passive draft on Tournament loss (prevents farming passives by throwing matches).
+			vfx.banner("match lost — %d hearts left" % run_state.hearts, "Rare")
 			_show_toast("Match lost! %d Hearts left — retrying %s." % [run_state.hearts, _round_name(run_state.round_num)])
-			_pending_launch_mode = "tournament_3v3"
-			var picks_r: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-			overlay.show_draft(picks_r, run_state.tag_counts(), "pick a passive to retry %s" % _round_name(run_state.round_num).to_lower())
+			_launch_match_scene("tournament_3v3")
 
 
 func _on_item_chosen(item: Dictionary) -> void:
