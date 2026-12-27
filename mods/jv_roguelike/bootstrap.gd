@@ -276,7 +276,7 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
 	var pts: int = run_state.target_points()
-	var diff: int = clampi(run_state.round_num - 1, 0, 3)
+	var diff: int = maxi(2, clampi(run_state.round_num, 2, 3))  # 2 = Hard, 3 = Max for late rounds
 
 	# Local matches read /root/GameConfig (team_size, set_points, sets_to_win, cpu_fill/cpu_manual).
 	var cfg_node := get_tree().root.get_node_or_null("GameConfig")
