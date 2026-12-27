@@ -360,11 +360,8 @@ func _launch_match_scene(mode_id: String) -> String:
 				net_sync.send_banner("rounds pvp (%d-%d) · steam" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Rare")
 		else:
 			net_node.set("active", false)
-			net_node.set("practice", is_training)
-			if is_training:
-				net_node.set("practice_size", 6)
-				net_node.set("practice_live", true)
-				net_node.set("practice_shared", false)
+			# Training uses a real local 3v3 match (set_points=99) so you actually get 2 CPU teammates!
+			net_node.set("practice", false)
 			net_node.set("team_size", 3)
 			net_node.set("rule_points", pts)
 			net_node.set("rule_sets", sets_needed)
