@@ -12,6 +12,8 @@ const TICK_SLOW := 0.28
 const AUTO_CONTINUE := 1.1
 
 var _pool: Array = []
+var _rng := RandomNumberGenerator.new()
+var _last_id := ""
 var _final: Dictionary = {}
 var _shown: Dictionary = {}
 var _elapsed := 0.0
@@ -124,10 +126,17 @@ func start_roll(actives: Array) -> bool:
 		return false
 	if _state == "rolling":
 		return true
-	_final = _pool[randi() % _pool.size()]
+	_rng.randomize()
+	var pick_pool: Array = _pool
+	if _pool.size() > 1 and _last_id != "":
+		var filtered: Array = _pool.filter(func(x): return str(x.get("id", "")) != _last_id)
+		if not filtered.is_empty():
+			pick_pool = filtered
+	_final = pick_pool[_rng.randi_range(0, pick_pool.size() - 1)]
+	_last_id = str(_final.get("id", ""))
 	_elapsed = 0.0
 	_next_tick = 0.0
-	_cursor = randi() % _pool.size()
+	_cursor = _rng.randi_range(0, _pool.size() - 1)
 	_state = "rolling"
 	_header.text = "rolling your active..."
 	_banner.text = " "

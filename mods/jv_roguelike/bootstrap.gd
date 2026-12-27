@@ -51,6 +51,7 @@ const INTEREST_KEYWORDS := [
 
 
 func _ready() -> void:
+	randomize()
 	run_state = RunStateScript.new()
 	run_state.load_meta()
 

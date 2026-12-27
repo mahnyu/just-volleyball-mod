@@ -187,6 +187,25 @@ const ITEMS := [
 ]
 
 
+static var _rng: RandomNumberGenerator = null
+
+
+static func _get_rng() -> RandomNumberGenerator:
+	if _rng == null:
+		_rng = RandomNumberGenerator.new()
+		_rng.randomize()
+	return _rng
+
+
+static func _shuffle(arr: Array) -> void:
+	var rng := _get_rng()
+	for i in range(arr.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
 static func roll_choices(count: int, owned_ids: Array) -> Array:
 	var pool: Array = []
 	for item in ITEMS:
@@ -194,7 +213,7 @@ static func roll_choices(count: int, owned_ids: Array) -> Array:
 			pool.append(item)
 	if pool.size() < count:
 		pool = ITEMS.duplicate()
-	pool.shuffle()
+	_shuffle(pool)
 	return pool.slice(0, mini(count, pool.size()))
 
 
@@ -207,5 +226,5 @@ static func roll_passives(count: int, owned_ids: Array) -> Array:
 		for item in ITEMS:
 			if item.get("kind", "passive") != "active" and not pool.has(item):
 				pool.append(item)
-	pool.shuffle()
+	_shuffle(pool)
 	return pool.slice(0, mini(count, pool.size()))
