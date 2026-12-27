@@ -136,3 +136,16 @@ static func roll_choices(count: int, owned_ids: Array) -> Array:
 		pool = ITEMS.duplicate()
 	pool.shuffle()
 	return pool.slice(0, mini(count, pool.size()))
+
+
+static func roll_passives(count: int, owned_ids: Array) -> Array:
+	var pool: Array = []
+	for item in ITEMS:
+		if item.get("kind", "passive") != "active" and not owned_ids.has(item["id"]):
+			pool.append(item)
+	if pool.size() < count:
+		for item in ITEMS:
+			if item.get("kind", "passive") != "active" and not pool.has(item):
+				pool.append(item)
+	pool.shuffle()
+	return pool.slice(0, mini(count, pool.size()))
