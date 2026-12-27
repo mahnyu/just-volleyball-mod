@@ -41,6 +41,9 @@ var _slowmo_timer := 0.0
 var _knuckle_timer := 0.0
 var _knuckle_phase := 0.0
 var _ghost_touch_used := false
+var _just_bounced := false
+var _prev_strike_vel := Vector3.ZERO
+var _prev_strike_hitter: Node
 var _powered_color := Color.WHITE
 var _powered_strength := 0.0
 var _pending_apply := {}  ## post-hit values re-asserted for a few physics frames
@@ -406,13 +409,33 @@ func _handle_strike(seq: int) -> void:
 	if hitter == null or hitter_side == null or int(hitter_side) != my_side:
 		return
 
-	var is_bot := bool(hitter.get("is_bot"))
-	var touches := int(hitter.get("team_touches")) if hitter.get("team_touches") != null else 0
-	var dig_w := float(ball_node.get("dig_weight")) if ball_node.get("dig_weight") != null else 0.0
 	var raw_vel = ball_node.get("vel")
 	if not (raw_vel is Vector3):
 		return
 	var vel: Vector3 = raw_vel
+
+	# Filter out dead-ball floor bounces (Just Volleyball increments strike_seq on bounce
+	# and damps XZ velocity by ~0.75x with the same hit_by / ball.down == true).
+	var is_down := bool(ball_node.get("down"))
+	var prev_xz := Vector2(_prev_strike_vel.x, _prev_strike_vel.z)
+	var cur_xz := Vector2(vel.x, vel.z)
+	var damped_bounce := false
+	if hitter == _prev_strike_hitter and prev_xz.length() > 0.5 and cur_xz.length() > 0.1:
+		var ratio := cur_xz.length() / prev_xz.length()
+		var aligned := prev_xz.normalized().dot(cur_xz.normalized()) > 0.98
+		if aligned and ratio > 0.70 and ratio < 0.80:
+			damped_bounce = true
+	var skip_bounce := _just_bounced or is_down or damped_bounce
+	_just_bounced = false
+	_prev_strike_vel = vel
+	_prev_strike_hitter = hitter
+	if skip_bounce:
+		_log_line("strike seq=%d skipped (bounce/down=%s damped=%s)" % [seq, str(is_down), str(damped_bounce)])
+		return
+
+	var is_bot := bool(hitter.get("is_bot"))
+	var touches := int(hitter.get("team_touches")) if hitter.get("team_touches") != null else 0
+	var dig_w := float(ball_node.get("dig_weight")) if ball_node.get("dig_weight") != null else 0.0
 	var mult := 1.0
 	var notes: Array[String] = []
 	var chips: Array = []
@@ -620,6 +643,7 @@ func _tick_magnet_hands(delta: float) -> void:
 
 
 func _on_ball_bounced(_a = null, _b = null) -> void:
+	_just_bounced = true
 	_zero_g_pending = false
 	_zero_g_timer = 0.0
 	_knuckle_timer = 0.0
@@ -689,14 +713,22 @@ func trigger_active_ability() -> String:
 				var b := ball_node as Node3D
 				var target := lp.global_position + Vector3(0, 1.8, 0)
 				var before_vel = ball_node.get("vel")
-				var dir := (target - b.global_position)
-				var pull_vel: Vector3 = Vector3(dir.x * 3.0, maxf(dir.y * 2.0 + 4.5, 4.5), dir.z * 3.0)
-				if b.global_position.distance_to(target) < 1.2:
-					pull_vel = Vector3(0, 6.0, 0)
+				var delta_pos := target - b.global_position
+				var horiz := Vector2(delta_pos.x, delta_pos.z)
+				var dist := horiz.length()
+				var pull_xz := Vector2.ZERO
+				if dist > 0.25:
+					var speed := clampf(dist * 2.4, 5.0, 16.0)
+					pull_xz = horiz.normalized() * speed
+				var vy := clampf(4.8 + dist * 0.45, 5.0, 8.8)
+				var pull_vel := Vector3(pull_xz.x, vy, pull_xz.y)
 				ball_node.set("frozen", false)
 				ball_node.set("serve_held", false)
+				ball_node.set("down", false)
 				ball_node.set("vel", pull_vel)
-				_log_line("TRACTOR PULL vel %s -> %s (dist=%.2f)" % [str(before_vel), str(pull_vel), b.global_position.distance_to(target)])
+				_just_bounced = false
+				_log_line("TRACTOR PULL b=%s -> p=%s (dist=%.2f) vel %s -> %s" % [
+					str(b.global_position), str(lp.global_position), dist, str(before_vel), str(pull_vel)])
 				return "TRACTOR PULL!"
 			return "TRACTOR PULL (no ball)"
 		"time_freeze_set":
