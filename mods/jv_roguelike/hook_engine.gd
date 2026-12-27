@@ -45,10 +45,11 @@ var _ghost_touch_used := false
 var _just_bounced := false
 var _prev_strike_vel := Vector3.ZERO
 var _prev_strike_hitter: Node
-var _ace_stacks := 0
 var _second_wind_active := false
 var _repulse_armed := false
-var _gravity_well_timer := 0.0
+var _minus_tempo_bot: Node
+var _minus_tempo_timer := 0.0
+var _minus_tempo_jumped := false
 var _powered_color := Color.WHITE
 var _powered_strength := 0.0
 var _pending_apply := {}  ## post-hit values re-asserted for a few physics frames
@@ -87,10 +88,13 @@ func _process(delta: float) -> void:
 		if _slowmo_timer <= 0.0:
 			Engine.time_scale = 1.0
 
-	if _gravity_well_timer > 0.0:
-		_gravity_well_timer -= delta
-		if _gravity_well_timer <= 0.0 and ball_node != null and is_instance_valid(ball_node):
-			ball_node.set("dive_g", _default_dive_g * (1.30 if run_state != null and run_state.has_item("heavy_ball") else 1.0))
+	if _minus_tempo_timer > 0.0:
+		_minus_tempo_timer -= delta
+		if _minus_tempo_timer <= 0.0:
+			_minus_tempo_bot = null
+			_minus_tempo_jumped = false
+		else:
+			_tick_minus_tempo_bot()
 
 	if _knuckle_timer > 0.0:
 		_knuckle_timer -= delta
@@ -248,13 +252,12 @@ func _tick_passives(_delta: float) -> void:
 
 	var has_bffs: bool = run_state.has_item("bffs")
 	var has_ghost: bool = run_state.has_item("ghost_touch")
-	var has_block_hang: bool = run_state.has_item("block_hang_time")
 	var has_fever: bool = run_state.has_item("rally_fever")
 	var has_heavy: bool = run_state.has_item("heavy_ball")
 	var has_clutch: bool = run_state.has_item("clutch_gene") and _last_you >= 0 and _last_opp >= 0 and _last_you < _last_opp
 	var cross_seq := int(ball_node.get("cross_seq")) if ball_node.get("cross_seq") != null else 0
 
-	if has_heavy and _gravity_well_timer <= 0.0 and not _zero_g_pending:
+	if has_heavy and not _zero_g_pending:
 		var cur_dg = ball_node.get("dive_g")
 		if cur_dg != null and float(cur_dg) < _default_dive_g * 1.29:
 			ball_node.set("dive_g", _default_dive_g * 1.30)
@@ -293,12 +296,6 @@ func _tick_passives(_delta: float) -> void:
 					tp.set("touch_barred_self", false)
 			combo_popup.emit("GHOST TOUCH!", Color(0.55, 0.95, 1.0))
 			emit_signal("status_event", "GHOST TOUCH saved your illegal touch!")
-
-		# Block Hang-Time: noticeable hang while falling near the net
-		if has_block_hang and p is CharacterBody3D:
-			var pos: Vector3 = p.global_position
-			if absf(pos.z) < 2.4 and p.velocity.y < 0.0 and pos.y > 0.55:
-				p.velocity.y *= 0.80
 
 
 
@@ -506,23 +503,11 @@ func _handle_strike(seq: int) -> void:
 		countered = true
 
 	var vel_dirty := false
-	# Item: Super Bounce (defensive/block hits keep extra XZ speed)
-	if touches <= 1 and run_state.has_item("rubber_floor"):
-		vel.x *= 1.22
-		vel.z *= 1.22
-		vel_dirty = true
-		notes.append("SUPER BOUNCE")
 
 	# Item: Clutch Gene (trailing in score)
 	if run_state.has_item("clutch_gene") and _last_you >= 0 and _last_opp >= 0 and _last_you < _last_opp:
 		mult *= 1.22
 		chips.append(["CLUTCH x1.22", Color(1.0, 0.40, 0.55)])
-
-	# Item: Ace Hunter (serve streak stacks)
-	if _ace_stacks > 0 and run_state.has_item("ace_snowball"):
-		var ace_m := 1.0 + 0.12 * float(_ace_stacks)
-		mult *= ace_m
-		chips.append(["ACE x%.2f" % ace_m, Color(1.0, 0.85, 0.25)])
 
 	# Item: Second Wind (rally after losing a point)
 	if _second_wind_active:
@@ -546,6 +531,19 @@ func _handle_strike(seq: int) -> void:
 		mult *= 1.40
 		notes.append("BFFs x1.40")
 		chips.append(["BFFs x1.40", Color(0.55, 0.95, 0.60)])
+
+	# Active: Minus Tempo primed CPU teammate finishes the quick set hard!
+	if _minus_tempo_bot != null and hitter == _minus_tempo_bot and _minus_tempo_timer > 0.0:
+		_minus_tempo_bot = null
+		_minus_tempo_timer = 0.0
+		_minus_tempo_jumped = false
+		mult *= 1.32
+		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.10))
+		notes.append("MINUS TEMPO FINISH x1.32!")
+		chips.append(["MINUS TEMPO x1.32", Color(1.0, 0.82, 0.22)])
+		fx_label = "MINUS TEMPO!"
+		fx_color = Color(1.0, 0.82, 0.22)
+		fx_strength = 1.25
 
 	# Style bonus
 	if is_me and run_state.current_style == "Sky King":
@@ -583,31 +581,6 @@ func _handle_strike(seq: int) -> void:
 		fx_label = "KNUCKLE CHAOS!"
 		fx_color = Color(0.85, 0.20, 1.0)
 		fx_strength = 1.1
-	elif is_me and _active_armed == "mirror_serve":
-		mult *= 1.32
-		var mdir := -1.0 if vel.x >= 0.0 else 1.0
-		ball_node.set("curve", mdir * 3.8)
-		ball_node.set("tip_drop", true)
-		_active_armed = ""
-		active_applied = true
-		notes.append("MIRROR SERVE!")
-		state = "curve"
-		fx_label = "MIRROR SERVE!"
-		fx_color = Color(0.25, 0.85, 1.0)
-		fx_strength = 1.15
-	elif is_me and _active_armed == "turbo_tempo":
-		vel.x *= 1.35
-		vel.z *= 1.35
-		vel.y = minf(vel.y, 4.8)
-		vel_dirty = true
-		ball_node.set("dive_g", _default_dive_g * 1.4)
-		_active_armed = ""
-		active_applied = true
-		notes.append("MINUS TEMPO!")
-		state = "meteor"
-		fx_label = "MINUS TEMPO!"
-		fx_color = Color(1.0, 0.82, 0.22)
-		fx_strength = 1.0
 
 	# Item: Slam Dunk (steep kill angle that still clears the net)
 	var slam: bool = run_state.has_item("slam_dunk") and vel.y < 1.5 and touches >= 2
@@ -878,24 +851,11 @@ func trigger_active_ability() -> String:
 		"knuckle_chaos":
 			_active_armed = "knuckle_chaos"
 			return "KNUCKLE CHAOS armed for next hit!"
-		"mirror_serve":
-			_active_armed = "mirror_serve"
-			return "MIRROR SERVE armed for next hit!"
 		"turbo_tempo":
-			_active_armed = "turbo_tempo"
-			return "MINUS TEMPO armed for next set!"
+			return _trigger_minus_tempo()
 		"brick_wall":
 			_repulse_armed = true
 			return "IRON REPULSE armed for next opponent hit!"
-		"black_hole":
-			_gravity_well_timer = 1.1
-			if ball_node != null and is_instance_valid(ball_node):
-				ball_node.set("dive_g", 0.08)
-				var gv = ball_node.get("vel")
-				if gv is Vector3:
-					ball_node.set("vel", (gv as Vector3) * 0.15)
-			ball_state_changed.emit("zero_g")
-			return "GRAVITY WELL!"
 		"sky_walk":
 			if local_player == null or not is_instance_valid(local_player):
 				local_player = _find_local_player()
@@ -909,19 +869,6 @@ func trigger_active_ability() -> String:
 				sw.velocity.x += fwd.x
 				sw.velocity.z += fwd.z
 			return "AIR STEP!"
-		"blink_save":
-			if local_player == null or not is_instance_valid(local_player):
-				local_player = _find_local_player()
-			if local_player is Node3D and is_instance_valid(local_player) and ball_node is Node3D and is_instance_valid(ball_node):
-				var bs := local_player as Node3D
-				var bp := (ball_node as Node3D).global_position
-				var my_s2 := int(bs.get("team_side")) if bs.get("team_side") != null else 1
-				var next_p := bs.global_position.lerp(Vector3(bp.x, bs.global_position.y, bp.z), 0.40)
-				next_p.x = clampf(next_p.x, -5.8, 5.8)
-				next_p.z = clampf(next_p.z, 0.8, 10.5) if my_s2 >= 0 else clampf(next_p.z, -10.5, -0.8)
-				bs.global_position = next_p
-				bs.set("dive_cooldown", 0.0)
-			return "EMERGENCY DIVE!"
 		"boom_jump":
 			if local_player == null or not is_instance_valid(local_player):
 				local_player = _find_local_player()
@@ -943,6 +890,60 @@ func trigger_active_ability() -> String:
 		_:
 			_active_armed = "railgun"
 			return "RAILGUN armed for next spike!"
+
+
+func _trigger_minus_tempo() -> String:
+	_refresh_team_players()
+	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
+		return "MINUS TEMPO (no ball)"
+	var best_bot: Node = null
+	var best_z := INF
+	for p in _team_players:
+		if not is_instance_valid(p) or p == local_player or not bool(p.get("is_bot")):
+			continue
+		if p is Node3D:
+			var d := absf((p as Node3D).global_position.z)
+			if d < best_z:
+				best_z = d
+				best_bot = p
+	if best_bot == null:
+		return "MINUS TEMPO (no CPU teammate)"
+	var bp := (ball_node as Node3D).global_position
+	var mp := (best_bot as Node3D).global_position
+	var side := int(best_bot.get("team_side")) if best_bot.get("team_side") != null else 1
+	var target := Vector3(mp.x, 2.6, mp.z - 0.35 * side)
+	var delta_p := target - bp
+	var horiz := Vector2(delta_p.x, delta_p.z)
+	var speed := clampf(horiz.length() * 2.8, 5.5, 16.0)
+	var set_xz := (horiz.normalized() * speed) if horiz.length() > 0.2 else Vector2.ZERO
+	var set_vel := Vector3(set_xz.x, clampf(4.6 + horiz.length() * 0.25, 4.6, 6.8), set_xz.y)
+	ball_node.set("frozen", false)
+	ball_node.set("serve_held", false)
+	ball_node.set("down", false)
+	ball_node.set("vel", set_vel)
+	best_bot.set("stamina_unlimited", true)
+	best_bot.set("stamina", 100.0)
+	best_bot.set("jump_charge_cap", 1.65)
+	_minus_tempo_bot = best_bot
+	_minus_tempo_timer = 2.0
+	_minus_tempo_jumped = false
+	_log_line("MINUS TEMPO quick set -> %s vel=%s" % [str(best_bot.name), str(set_vel)])
+	return "MINUS TEMPO! -> %s" % str(best_bot.name)
+
+
+func _tick_minus_tempo_bot() -> void:
+	if _minus_tempo_bot == null or not is_instance_valid(_minus_tempo_bot):
+		return
+	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
+		return
+	if _minus_tempo_jumped or not (_minus_tempo_bot is CharacterBody3D):
+		return
+	var bot := _minus_tempo_bot as CharacterBody3D
+	var dist := bot.global_position.distance_to((ball_node as Node3D).global_position)
+	if dist <= 3.5:
+		bot.velocity.y = maxf(bot.velocity.y, 11.0)
+		_minus_tempo_jumped = true
+		_log_line("MINUS TEMPO bot %s jumped (dist=%.2f vy=%.1f)" % [str(bot.name), dist, bot.velocity.y])
 
 
 func _announce_active(ability_id: String) -> void:
@@ -1013,10 +1014,7 @@ func _poll_scores() -> void:
 			if you > prev_you and run_state != null:
 				run_state.add_charge(25.0)
 				_second_wind_active = false
-				if run_state.has_item("ace_snowball") and local_player != null and is_instance_valid(local_player) and local_player.get("serving") == true:
-					_ace_stacks = mini(_ace_stacks + 1, 3)
 			elif opp > prev_opp and run_state != null:
-				_ace_stacks = 0
 				_second_wind_active = run_state.has_item("second_wind")
 			if you == 0 and opp == 0:
 				_round_lock = false
