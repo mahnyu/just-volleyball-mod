@@ -5,6 +5,7 @@ signal item_chosen(item: Dictionary)
 
 const ItemDB = preload("items.gd")
 const Vfx = preload("vfx_manager.gd")
+const UiTheme = preload("ui_theme.gd")
 const CARD_SIZE := Vector2(210, 240)
 
 var _choices: Array = []
@@ -18,7 +19,7 @@ func _ready() -> void:
 	visible = false
 
 	_backdrop = ColorRect.new()
-	_backdrop.color = Color(0.03, 0.04, 0.07, 0.80)
+	_backdrop.color = Color(0.02, 0.035, 0.07, 0.78)
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_backdrop)
 
@@ -32,8 +33,8 @@ func _ready() -> void:
 
 	_title_label = Label.new()
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_label.add_theme_font_size_override("font_size", 24)
-	_title_label.add_theme_color_override("font_color", Color(1, 0.96, 0.88))
+	UiTheme.style_text(_title_label, 28, UiTheme.TEXT)
+	_title_label.add_theme_constant_override("outline_size", 6)
 	vbox.add_child(_title_label)
 
 	_cards_row = HBoxContainer.new()
@@ -44,14 +45,13 @@ func _ready() -> void:
 	var hint := Label.new()
 	hint.text = "Click a card or press its number  |  F9 / Esc to close"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", Color(0.75, 0.80, 0.88))
+	UiTheme.style_text(hint, 13, UiTheme.TEXT_DIM, false)
 	vbox.add_child(hint)
 
 
 func show_draft(choices: Array, tag_counts: Dictionary, title: String) -> void:
 	_choices = choices
-	_title_label.text = title
+	_title_label.text = title.to_upper()
 	for c in _cards_row.get_children():
 		_cards_row.remove_child(c)
 		c.queue_free()
@@ -66,6 +66,15 @@ func show_draft(choices: Array, tag_counts: Dictionary, title: String) -> void:
 		_pop_in(card, 0.06 * i)
 
 
+func _hover(card: Control, on: bool) -> void:
+	if not is_instance_valid(card):
+		return
+	card.pivot_offset = card.size * 0.5
+	card.z_index = 1 if on else 0
+	var tw := card.create_tween().set_parallel(true)
+	tw.tween_property(card, "scale", Vector2(1.07, 1.07) if on else Vector2.ONE, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
 func _pop_in(card: Button, delay: float) -> void:
 	card.pivot_offset = CARD_SIZE * 0.5
 	card.modulate.a = 0.0
@@ -74,24 +83,12 @@ func _pop_in(card: Button, delay: float) -> void:
 	tween.tween_property(card, "modulate:a", 1.0, 0.18).set_delay(delay)
 
 
-func _card_style(color: Color, fill: float, border: int, glow: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.08, 0.12, 0.96).lerp(Color(color.r, color.g, color.b, 0.98), fill)
-	style.border_color = color
-	style.set_border_width_all(border)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(12)
-	style.shadow_color = Color(color.r, color.g, color.b, 0.55)
-	style.shadow_size = glow
-	return style
-
-
 func _tag_progress(item: Dictionary, tag_counts: Dictionary) -> String:
 	var lines: Array[String] = []
 	var passive: bool = item.get("kind", "passive") != "active"
 	for t in item.get("tags", []):
 		var have := int(tag_counts.get(t, 0))
-		var line := "#%s %d/3" % [t, mini(have, 3)]
+		var line := "◆ #%s %d/3" % [t, mini(have, 3)]
 		if passive and have == 2 and ItemDB.TRANSFORMATIONS.has(t):
 			line += "  >> %s!" % ItemDB.TRANSFORMATIONS[t]
 		lines.append(line)
@@ -118,19 +115,22 @@ func _make_card(idx: int, item: Dictionary, tag_counts: Dictionary) -> Button:
 	var btn := Button.new()
 	btn.custom_minimum_size = CARD_SIZE
 	var color: Color = Vfx.tier_color(item.get("tier", "Common"))
-	btn.add_theme_stylebox_override("normal", _card_style(color, 0.04, 2, 4))
-	btn.add_theme_stylebox_override("hover", _card_style(color, 0.18, 4, 18))
-	btn.add_theme_stylebox_override("pressed", _card_style(color, 0.30, 4, 10))
-	var focus := _card_style(color, 0.0, 4, 14)
+	btn.add_theme_stylebox_override("normal", UiTheme.make_card_box(color, false))
+	btn.add_theme_stylebox_override("hover", UiTheme.make_card_box(color, true))
+	btn.add_theme_stylebox_override("pressed", UiTheme.make_card_box(color, true))
+	var focus := UiTheme.make_card_box(color, true)
 	focus.draw_center = false
 	btn.add_theme_stylebox_override("focus", focus)
-	btn.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.65))
+	UiTheme.style_text(btn, 15, color.lerp(Color.WHITE, 0.7), false)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_focus_color", Color.WHITE)
-	btn.text = "[%d] %s\n%s · %s\n\n%s\n\n%s" % [
+	btn.pivot_offset = CARD_SIZE * 0.5
+	btn.mouse_entered.connect(func(): _hover(btn, true))
+	btn.mouse_exited.connect(func(): _hover(btn, false))
+	btn.text = "[%d]  %s\n%s · %s\n\n%s\n\n%s" % [
 		idx + 1,
-		item.get("name", "?"),
-		item.get("tier", "Common"),
+		str(item.get("name", "?")).to_upper(),
+		str(item.get("tier", "Common")).to_upper(),
 		item.get("category", ""),
 		item.get("desc", ""),
 		_tag_progress(item, tag_counts)

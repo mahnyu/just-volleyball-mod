@@ -13,6 +13,7 @@ const HookEngineScript = preload("hook_engine.gd")
 const VfxScript = preload("vfx_manager.gd")
 const DebugMenuScript = preload("debug_menu.gd")
 const NetSyncScript = preload("net_sync.gd")
+const UiTheme = preload("ui_theme.gd")
 
 var run_state
 var hook_engine: Node
@@ -135,21 +136,16 @@ func _build_hud() -> void:
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(12, 12)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.12, 0.72)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UiTheme.make_panel_box(UiTheme.CYAN))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(panel)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 5)
 	panel.add_child(column)
 
 	status_label = Label.new()
-	status_label.add_theme_font_size_override("font_size", 13)
-	status_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	UiTheme.style_text(status_label, 13, UiTheme.TEXT)
 	column.add_child(status_label)
 
 	var row := HBoxContainer.new()
@@ -157,22 +153,24 @@ func _build_hud() -> void:
 	column.add_child(row)
 
 	charge_bar = ProgressBar.new()
-	charge_bar.custom_minimum_size = Vector2(180, 12)
+	charge_bar.custom_minimum_size = Vector2(180, 14)
 	charge_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	charge_bar.max_value = 100.0
 	charge_bar.show_percentage = false
 	charge_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.12, 0.14, 0.20, 0.95)
-	back.set_corner_radius_all(6)
+	back.bg_color = Color(0.03, 0.045, 0.08, 0.95)
+	back.border_color = UiTheme.EDGE
+	back.set_border_width_all(2)
+	back.set_corner_radius_all(4)
 	charge_bar.add_theme_stylebox_override("background", back)
 	_charge_fill = StyleBoxFlat.new()
-	_charge_fill.set_corner_radius_all(6)
+	_charge_fill.set_corner_radius_all(3)
 	charge_bar.add_theme_stylebox_override("fill", _charge_fill)
 	row.add_child(charge_bar)
 
 	charge_label = Label.new()
-	charge_label.add_theme_font_size_override("font_size", 12)
+	UiTheme.style_text(charge_label, 12, UiTheme.TEXT)
 	row.add_child(charge_label)
 	_sync_charge_bar(0.0)
 
@@ -189,7 +187,7 @@ func _sync_charge_bar(delta: float) -> void:
 		tint = Color(1.0, 0.80, 0.22).lerp(Color(0.25, 0.90, 1.0), 0.5 + 0.5 * sin(_hud_clock * 4.0))
 	_charge_fill.bg_color = tint
 	_charge_fill.shadow_color = Color(tint.r, tint.g, tint.b, 0.6)
-	_charge_fill.shadow_size = 6 if ready_now else 0
+	_charge_fill.shadow_size = 8 if ready_now else 0
 	charge_label.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.4))
 	charge_label.text = "[Q] %s %s" % [run_state.active_ability_name, "READY" if ready_now else "%d%%" % int(charge)]
 
@@ -210,13 +208,7 @@ func _build_launcher() -> void:
 	bar.offset_right = 260.0
 	bar.offset_top = -88.0
 	bar.offset_bottom = -20.0
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.05, 0.06, 0.11, 0.90)
-	s.border_color = Color(0.35, 0.78, 1.0, 0.95)
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(10)
-	s.set_content_margin_all(10)
-	bar.add_theme_stylebox_override("panel", s)
+	bar.add_theme_stylebox_override("panel", UiTheme.make_panel_box(UiTheme.GOLD))
 	launcher_layer.add_child(bar)
 
 	var row := HBoxContainer.new()
@@ -227,22 +219,14 @@ func _build_launcher() -> void:
 	var t_btn := Button.new()
 	t_btn.text = "▶ 3v3 TOURNAMENT"
 	t_btn.custom_minimum_size = Vector2(220, 44)
-	t_btn.add_theme_font_size_override("font_size", 16)
-	var ts := StyleBoxFlat.new()
-	ts.bg_color = Color(0.12, 0.42, 0.78, 1.0)
-	ts.set_corner_radius_all(8)
-	t_btn.add_theme_stylebox_override("normal", ts)
+	UiTheme.apply_button(t_btn, UiTheme.CYAN.darkened(0.15), 17, 10, 8)
 	t_btn.pressed.connect(func(): start_gamemode("tournament_3v3", true))
 	row.add_child(t_btn)
 
 	var p_btn := Button.new()
 	p_btn.text = "⚔ ROUNDS PvP"
 	p_btn.custom_minimum_size = Vector2(220, 44)
-	p_btn.add_theme_font_size_override("font_size", 16)
-	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.62, 0.16, 0.34, 1.0)
-	ps.set_corner_radius_all(8)
-	p_btn.add_theme_stylebox_override("normal", ps)
+	UiTheme.apply_button(p_btn, UiTheme.CORAL.darkened(0.1), 17, 10, 8)
 	p_btn.pressed.connect(func(): start_gamemode("pvp_rounds", true))
 	row.add_child(p_btn)
 

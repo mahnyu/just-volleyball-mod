@@ -2,6 +2,7 @@ extends CanvasLayer
 ## In-game Debug Menu for JVRLMod. Toggle with F6 or ~ (handled in bootstrap.gd).
 ## Procedural UI only; every game-node lookup is null-checked.
 
+const UiTheme = preload("ui_theme.gd")
 const ItemDB = preload("items.gd")
 
 const STYLES := ["All-Rounder", "Sky King", "Iron Pillar", "Conductor", "Guardian", "Server Specialist", "Triple Threat"]
@@ -68,11 +69,7 @@ func _process(delta: float) -> void:
 
 func _build_ui() -> void:
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.05, 0.09, 0.90)
-	style.border_color = Color(0.35, 0.55, 0.95, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
+	var style := UiTheme.make_panel_box(UiTheme.CYAN)
 	style.set_content_margin_all(10)
 	_panel.add_theme_stylebox_override("panel", style)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -92,21 +89,18 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.text = "JVRL DEBUG MENU  [F6 / ~ to close]"
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0))
+	UiTheme.style_text(title, 17, UiTheme.CYAN)
 	col.add_child(title)
 
 	_warn_label = Label.new()
 	_warn_label.text = "NOT IN A MATCH: ball/player 3D VFX (aura, sigil, lightning, eye trail, ball states) need a live match. Start one first."
 	_warn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_warn_label.add_theme_font_size_override("font_size", 13)
-	_warn_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.2))
+	UiTheme.style_text(_warn_label, 13, UiTheme.GOLD)
 	_warn_label.visible = false
 	col.add_child(_warn_label)
 
 	_status = Label.new()
-	_status.add_theme_font_size_override("font_size", 12)
-	_status.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
+	UiTheme.style_text(_status, 12, UiTheme.MINT.lerp(Color.WHITE, 0.5), false)
 	col.add_child(_status)
 
 	var lg := HBoxContainer.new()
@@ -152,6 +146,15 @@ func _build_ui() -> void:
 
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var tp := UiTheme._box(Color(0.03, 0.05, 0.09, 0.6), UiTheme.EDGE_DIM, 1, 6, 6)
+	var ts := UiTheme._box(UiTheme.CYAN.darkened(0.45), UiTheme.EDGE, 2, 6, 6)
+	var tu := UiTheme._box(Color(0.08, 0.11, 0.16, 0.9), UiTheme.EDGE_DIM, 1, 6, 6)
+	_tabs.add_theme_stylebox_override("panel", tp)
+	_tabs.add_theme_stylebox_override("tab_selected", ts)
+	_tabs.add_theme_stylebox_override("tab_unselected", tu)
+	_tabs.add_theme_stylebox_override("tab_hovered", ts)
+	_tabs.add_theme_color_override("font_selected_color", Color.WHITE)
+	_tabs.add_theme_color_override("font_unselected_color", UiTheme.TEXT_DIM)
 	col.add_child(_tabs)
 
 	_build_items_tab()
@@ -177,17 +180,7 @@ func _btn(text: String, cb: Callable, tint: Color = Color(0.16, 0.20, 0.30)) -> 
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n := StyleBoxFlat.new()
-	n.bg_color = tint
-	n.set_corner_radius_all(4)
-	n.set_content_margin_all(5)
-	var h := StyleBoxFlat.new()
-	h.bg_color = tint.lightened(0.25)
-	h.set_corner_radius_all(4)
-	h.set_content_margin_all(5)
-	b.add_theme_stylebox_override("normal", n)
-	b.add_theme_stylebox_override("hover", h)
-	b.add_theme_stylebox_override("pressed", h)
+	UiTheme.apply_button(b, tint.lightened(0.15), 13, 6, 5)
 	b.pressed.connect(cb)
 	return b
 
@@ -195,8 +188,8 @@ func _btn(text: String, cb: Callable, tint: Color = Color(0.16, 0.20, 0.30)) -> 
 func _header(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 13)
-	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	UiTheme.style_text(l, 13, UiTheme.GOLD)
+	l.text = text.to_upper()
 	return l
 
 
