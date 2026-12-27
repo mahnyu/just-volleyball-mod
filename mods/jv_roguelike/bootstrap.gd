@@ -345,6 +345,8 @@ func _launch_match_scene(mode_id: String) -> String:
 		cfg_node.set("team_size", 3)
 		cfg_node.set("set_points", pts)
 		cfg_node.set("sets_to_win", sets_needed)
+		cfg_node.set("match_intro", false)
+		cfg_node.set("replay_capture", false)
 
 	var net_node := get_tree().root.get_node_or_null("Net")
 	if net_node != null and is_instance_valid(net_node):
@@ -354,6 +356,8 @@ func _launch_match_scene(mode_id: String) -> String:
 				net_node.set("team_size", 3)
 				net_node.set("rule_points", pts)
 				net_node.set("rule_sets", sets_needed)
+				net_node.set("rule_intro", false)
+				net_node.set("rule_replays", false)
 				net_node.set("practice", false)
 				net_node.set("in_match", true)
 				net_sync.send_round_state(run_state.pvp_you_rounds, run_state.pvp_opp_rounds)
@@ -365,6 +369,8 @@ func _launch_match_scene(mode_id: String) -> String:
 			net_node.set("team_size", 3)
 			net_node.set("rule_points", pts)
 			net_node.set("rule_sets", sets_needed)
+			net_node.set("rule_intro", false)
+			net_node.set("rule_replays", false)
 			net_node.set("in_match", true)
 
 	if overlay != null and overlay.visible:
