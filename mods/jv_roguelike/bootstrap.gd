@@ -298,7 +298,12 @@ func _open_set1_draft(mode_id: String) -> String:
 	_set_num = 1
 	_you_sets = 0
 	_opp_sets = 0
-	# Passives are drafted AFTER every match (not before Match 1).
+	if overlay != null:
+		_pending_launch_mode = mode_id
+		var starter_picks: Array = ItemDB.roll_passives(3, [])
+		var title := "pick your starting passive" if mode_id == "tournament_3v3" else "rounds pvp — pick starting passive"
+		overlay.show_draft(starter_picks, run_state.tag_counts(), title)
+		return "Opened starting passive draft for %s" % mode_id
 	return _launch_match_scene(mode_id)
 
 
