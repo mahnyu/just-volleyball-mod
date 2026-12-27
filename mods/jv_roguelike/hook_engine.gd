@@ -615,6 +615,26 @@ func _has_ball_authority() -> bool:
 	return true
 
 
+func _is_user_bumping_or_setting(lp: Node) -> bool:
+	# Only while grounded (not mid-air spiking).
+	if lp is Node3D and (lp as Node3D).global_position.y > 1.2:
+		return false
+	var cs = lp.get("contact_state")
+	if cs != null and int(cs) != 0:
+		return true
+	var ht = lp.get("hold_time")
+	if ht != null and float(ht) > 0.0:
+		return true
+	if lp.get("claiming") == true:
+		return true
+	for act in InputMap.get_actions():
+		var low := String(act).to_lower()
+		if low.contains("bump") or low.contains("set") or low.contains("dig") or low.contains("pass") or low.contains("receive"):
+			if Input.is_action_pressed(act):
+				return true
+	return false
+
+
 func _tick_magnet_hands(delta: float) -> void:
 	if not _has_ball_authority():
 		return
@@ -623,6 +643,8 @@ func _tick_magnet_hands(delta: float) -> void:
 	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
 		return
 	if local_player == null or not is_instance_valid(local_player) or not (local_player is Node3D):
+		return
+	if not _is_user_bumping_or_setting(local_player):
 		return
 	if bool(ball_node.get("frozen")):
 		return

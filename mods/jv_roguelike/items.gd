@@ -27,7 +27,7 @@ const ITEMS := [
 		"tier": "Common",
 		"category": "Control",
 		"tags": ["Defense"],
-		"desc": "Falling balls on your side within 5m gently pull toward your hands."
+		"desc": "While bumping/setting on the ground, pulls falling balls within 5m toward your hands."
 	},
 	{
 		"id": "double_impact",
