@@ -289,8 +289,8 @@ func _build_launcher() -> void:
 
 
 ## Start the actual gamemode loop:
-## - tournament_3v3: random Active -> R1 (QF FT5) -> win drafts a passive -> Semi (FT5) -> Final (FT7); loss costs a heart, no draft
-## - pvp_rounds: random Active -> R1 -> loser drafts a catch-up passive -> next round (FT5 each, first to 3 rounds)
+## - tournament_3v3: random Active -> starting passive draft -> R1 (QF FT5) -> win drafts a passive -> Semi (FT5) -> Final (FT7); loss costs a heart, no draft
+## - pvp_rounds: random Active -> starting passive draft -> R1 -> loser drafts a catch-up passive -> next round (FT5 each, first to 3 rounds)
 func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	if run_state == null:
 		return "No run state"
@@ -309,7 +309,7 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 		run_state.active_charge = 100.0
 		return _launch_match_scene("training")
 
-	# New run from menu: roll a random Active first, then jump straight into Round 1 (passives only after each round).
+	# New run from menu: roll a random Active first, then pick a starting passive before Round 1.
 	var in_menu: bool = get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.ends_with("main.tscn")
 	if reset_progress and overlay != null and in_menu:
 		if active_roller != null:
@@ -318,6 +318,7 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 			if active_roller.start_roll(actives):
 				return "Rolling random Active for %s..." % mode_id
 			_roll_pending_mode = ""
+		return _open_starting_passive_draft(mode_id)
 
 	return _launch_match_scene(mode_id)
 
@@ -330,6 +331,19 @@ func _sets_to_win_for_round(_r: int) -> int:
 func _round_name(r: int) -> String:
 	var names := ["QUARTERFINALS", "SEMIFINALS", "FINAL"]
 	return names[clampi(r - 1, 0, names.size() - 1)]
+
+
+func _open_starting_passive_draft(mode_id: String) -> String:
+	_set_num = 1
+	_you_sets = 0
+	_opp_sets = 0
+	if overlay != null:
+		_pending_launch_mode = mode_id
+		var starter_picks: Array = ItemDB.roll_passives(3, [])
+		var title := "pick your starting passive" if mode_id == "tournament_3v3" else "rounds pvp — pick starting passive"
+		overlay.show_draft(starter_picks, run_state.tag_counts(), title)
+		return "Opened starting passive draft for %s" % mode_id
+	return _launch_match_scene(mode_id)
 
 
 func _build_active_roller() -> void:
@@ -357,10 +371,7 @@ func _on_active_rolled(item: Dictionary) -> void:
 	var mode := _roll_pending_mode
 	_roll_pending_mode = ""
 	if mode != "":
-		_set_num = 1
-		_you_sets = 0
-		_opp_sets = 0
-		_launch_match_scene(mode)
+		_open_starting_passive_draft(mode)
 
 
 func _launch_match_scene(mode_id: String) -> String:
