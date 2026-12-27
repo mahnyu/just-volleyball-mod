@@ -483,25 +483,9 @@ func shake(amplitude: float, duration: float, dir: Vector2 = Vector2.ZERO) -> vo
 	_shake_dir = dir
 
 
-func _tick_shake(delta: float) -> void:
-	if _shake_time <= 0.0:
-		return
-	_shake_time -= delta
-	if _shake_time <= 0.0 or _shake_cam == null or not is_instance_valid(_shake_cam):
-		_stop_shake()
-		return
-	# h/v_offset do not fight the game's camera rig, which drives the transform.
-	var amp := _shake_amp * (_shake_time / _shake_dur)
-	var hx := randf_range(-amp, amp)
-	var vy := randf_range(-amp, amp)
-	if _shake_dir != Vector2.ZERO:
-		# Directional recoil: first ~70 ms kicks along the ball's screen-space travel, then damps into noise.
-		var el := _shake_dur - _shake_time
-		var kick := clampf(1.0 - el / 0.07, 0.0, 1.0)
-		hx += _shake_dir.x * _shake_amp * 1.6 * kick
-		vy -= _shake_dir.y * _shake_amp * 1.6 * kick
-	_shake_cam.h_offset = _shake_base.x + hx
-	_shake_cam.v_offset = _shake_base.y + vy
+func _tick_shake(_delta: float) -> void:
+	# Disabled h_offset/v_offset camera shift: it offsets the game's center-ray aim/crosshair.
+	_shake_time = 0.0
 
 
 func _stop_shake() -> void:
@@ -1237,19 +1221,9 @@ func _tick_eye(fx: Dictionary, f: float) -> void:
 
 # --- FOV punch --------------------------------------------------------------------
 
-func fov_punch(degrees: float, duration: float = 0.4) -> void:
-	var cam := _cam()
-	if cam == null:
-		return
-	if _fov_t > 0.0 and cam == _fov_cam:
-		pass  # keep the saved base so repeated punches never drift
-	else:
-		_stop_fov()
-		_fov_cam = cam
-		_fov_base = cam.fov
-	_fov_amt = degrees
-	_fov_dur = maxf(duration, 0.05)
-	_fov_t = _fov_dur
+func fov_punch(_degrees: float, _duration: float = 0.4) -> void:
+	# Disabled Camera3D.fov mutation: keeps screen-space crosshair & aim completely steady.
+	return
 
 
 func _tick_fov(delta: float) -> void:
