@@ -91,6 +91,7 @@ func _ready() -> void:
 	_build_active_roller()
 	_build_debug_menu()
 	_build_pause_panel()
+	_rebind_conflicting_q_actions()
 	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
 	_log("Data dir: %s" % OS.get_user_data_dir())
 	_update_hud()
@@ -106,6 +107,8 @@ func _process(delta: float) -> void:
 			_log("Scene changed -> %s (root: %s)" % [path, cur.name])
 			if launcher_layer != null:
 				launcher_layer.visible = (path.ends_with("menu.tscn") or path.ends_with("title.tscn"))
+			if path.ends_with("main.tscn"):
+				_rebind_conflicting_q_actions()
 			if path.ends_with("main.tscn") and _in_active_run and vfx != null:
 				var title := _round_banner_title()
 				vfx.banner(title, "Rare" if run_state.round_num < 5 else "Secret")
@@ -147,6 +150,29 @@ func _input(event: InputEvent) -> void:
 		KEY_F10:
 			auto_dump = not auto_dump
 			_show_toast("Auto-dump on scene change: %s" % ("ON" if auto_dump else "OFF"))
+
+
+## Move any built-in aim-assist / center-cursor action bound to Q over to V so it
+## never fights the [Q] Active Ability keybind.
+func _rebind_conflicting_q_actions() -> int:
+	var rebound := 0
+	for action in InputMap.get_actions():
+		var low := String(action).to_lower()
+		if not (low.contains("aim") or low.contains("assist") or low.contains("center") or low.contains("cursor") or low.contains("recenter")):
+			continue
+		var events := InputMap.action_get_events(action)
+		for ev in events:
+			if ev is InputEventKey:
+				var ke := ev as InputEventKey
+				if ke.keycode == KEY_Q or ke.physical_keycode == KEY_Q:
+					InputMap.action_erase_event(action, ev)
+					var rep := InputEventKey.new()
+					rep.keycode = KEY_V
+					rep.physical_keycode = KEY_V
+					InputMap.action_add_event(action, rep)
+					rebound += 1
+					_log("Rebound Q -> V on action '%s'" % String(action))
+	return rebound
 
 
 func _build_hud() -> void:
