@@ -23,7 +23,7 @@ func _ready() -> void:
 	visible = false
 
 	_backdrop = ColorRect.new()
-	_backdrop.color = Color(0.02, 0.035, 0.07, 0.78)
+	_backdrop.color = Color(0.10, 0.14, 0.28, 0.55)
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_backdrop)
 
@@ -31,36 +31,52 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_backdrop.add_child(center)
 
+	# Sunny yellow shell
+	var shell := PanelContainer.new()
+	shell.add_theme_stylebox_override("panel", UiTheme.make_shell_box(18))
+	center.add_child(shell)
+
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
-	center.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 12)
+	shell.add_child(vbox)
 
+	var head := HBoxContainer.new()
+	vbox.add_child(head)
 	_title_label = Label.new()
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiTheme.style_text(_title_label, 28, UiTheme.TEXT)
-	_title_label.add_theme_constant_override("outline_size", 6)
-	var sub := Label.new()
-	sub.text = "▬▬▬  CHOOSE YOUR PASSIVE  ▬▬▬"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiTheme.style_text(sub, 13, UiTheme.GOLD)
-	vbox.add_child(_title_label)
-	vbox.add_child(sub)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_text(_title_label, 28, UiTheme.CHARCOAL)
+	head.add_child(_title_label)
+	var close := Button.new()
+	close.text = "✕"
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size = Vector2(36, 36)
+	var cb := UiTheme.make_circle_box(UiTheme.CRIMSON)
+	close.add_theme_stylebox_override("normal", cb)
+	close.add_theme_stylebox_override("hover", UiTheme.make_circle_box(UiTheme.CRIMSON.lightened(0.15)))
+	close.add_theme_stylebox_override("pressed", cb)
+	UiTheme.style_text(close, 16, UiTheme.WHITE)
+	close.pressed.connect(hide_draft)
+	head.add_child(close)
 
+	# White inner body
+	var body := PanelContainer.new()
+	body.add_theme_stylebox_override("panel", UiTheme._box(UiTheme.LAVENDER.lerp(Color.WHITE, 0.6), Color(0, 0, 0, 0), 0, 18, 14))
+	vbox.add_child(body)
 	_cards_row = HBoxContainer.new()
 	_cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_cards_row.add_theme_constant_override("separation", 16)
-	vbox.add_child(_cards_row)
+	_cards_row.add_theme_constant_override("separation", 14)
+	body.add_child(_cards_row)
 
 	var hint := Label.new()
-	hint.text = "CLICK A CARD OR PRESS ITS NUMBER   ·   ESC TO CLOSE"
+	hint.text = "click a card or press its number  ·  esc to close"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiTheme.style_text(hint, 13, UiTheme.TEXT_DIM, false)
+	UiTheme.style_text(hint, 13, UiTheme.CHARCOAL.lightened(0.25), false)
 	vbox.add_child(hint)
 
 
 func show_draft(choices: Array, tag_counts: Dictionary, title: String) -> void:
 	_choices = choices
-	_title_label.text = title.to_upper()
+	_title_label.text = title.to_lower()
 	for c in _cards_row.get_children():
 		_cards_row.remove_child(c)
 		c.queue_free()
@@ -148,7 +164,7 @@ func _label(text: String, size: int, color: Color, wrap: bool = false, bold: boo
 
 
 func _make_card(idx: int, item: Dictionary, tag_counts: Dictionary) -> PanelContainer:
-	var color: Color = Vfx.tier_color(item.get("tier", "Common"))
+	var color: Color = UiTheme.tier_color(str(item.get("tier", "Common")))
 	var card := PanelContainer.new()
 	card.custom_minimum_size = CARD_SIZE
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -161,36 +177,43 @@ func _make_card(idx: int, item: Dictionary, tag_counts: Dictionary) -> PanelCont
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(v)
 
-	# Tier pill + category
+	# Header: rounded-square icon badge + title + tier pill
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(top)
-	var tier := _label(str(item.get("tier", "Common")).to_upper(), 11, Color(0.04, 0.05, 0.09))
-	var tb := UiTheme.make_pill_box(color, true)
-	tb.bg_color = color
-	tier.add_theme_stylebox_override("normal", tb)
-	tier.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
-	top.add_child(tier)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(sp)
-	top.add_child(_label(str(item.get("category", "")).to_upper(), 11, UiTheme.TEXT_DIM, false, false))
-
-	# Title
-	v.add_child(_label(str(item.get("name", "?")).to_upper(), 20, UiTheme.TEXT, true))
-	var rule := ColorRect.new()
-	rule.color = Color(color.r, color.g, color.b, 0.6)
-	rule.custom_minimum_size = Vector2(0, 2)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(rule)
+	var name_s := str(item.get("name", "?"))
+	var badge := Label.new()
+	badge.text = name_s.substr(0, 1).to_lower()
+	badge.custom_minimum_size = Vector2(44, 44)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.style_text(badge, 24, UiTheme.text_on(color))
+	badge.add_theme_stylebox_override("normal", UiTheme._box(color, color.darkened(0.15), 2, 12, 2))
+	top.add_child(badge)
+	var tcol := VBoxContainer.new()
+	tcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tcol.alignment = BoxContainer.ALIGNMENT_CENTER
+	tcol.add_theme_constant_override("separation", 3)
+	tcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(tcol)
+	tcol.add_child(_label(name_s.to_lower(), 19, UiTheme.CHARCOAL, true))
+	var meta := HBoxContainer.new()
+	meta.add_theme_constant_override("separation", 6)
+	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tcol.add_child(meta)
+	var tier := _label(str(item.get("tier", "Common")).to_lower(), 11, UiTheme.text_on(color))
+	tier.add_theme_stylebox_override("normal", UiTheme.make_pill_box(color, true))
+	meta.add_child(tier)
+	meta.add_child(_label(str(item.get("category", "")).to_lower(), 11, UiTheme.MUTED, false, false))
 
 	# Description
-	var desc := _label(str(item.get("desc", "")), 14, UiTheme.TEXT_DIM.lerp(Color.WHITE, 0.35), true, false)
+	var desc := _label(str(item.get("desc", "")), 14, UiTheme.CHARCOAL.lightened(0.2), true, false)
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(desc)
 
-	# Tag pills
+	# Tag capsules
 	var passive: bool = item.get("kind", "passive") != "active"
 	var pills := HFlowContainer.new()
 	pills.add_theme_constant_override("h_separation", 5)
@@ -199,22 +222,21 @@ func _make_card(idx: int, item: Dictionary, tag_counts: Dictionary) -> PanelCont
 	v.add_child(pills)
 	for t in item.get("tags", []):
 		var have := int(tag_counts.get(t, 0))
-		var txt := "#%s %d/3" % [t, mini(have, 3)]
+		var txt := "#%s %d/3" % [str(t).to_lower(), mini(have, 3)]
 		var hot := passive and have == 2 and ItemDB.TRANSFORMATIONS.has(t)
 		if hot:
-			txt += " ▶ %s!" % ItemDB.TRANSFORMATIONS[t]
-		var acc: Color = UiTheme.GOLD if hot else (UiTheme.MINT if have >= 1 else UiTheme.CYAN)
-		var pl := _label(txt, 11, acc.lerp(Color.WHITE, 0.4), false, false)
-		pl.add_theme_stylebox_override("normal", UiTheme.make_pill_box(acc, have >= 1))
+			txt += " ▸ %s!" % str(ItemDB.TRANSFORMATIONS[t]).to_lower()
+		var pl := _label(txt, 11, UiTheme.CHARCOAL, false, have >= 1)
+		pl.add_theme_stylebox_override("normal", UiTheme.make_pill_box(UiTheme.YELLOW if hot else UiTheme.LAVENDER, true))
 		pills.add_child(pl)
 
-	# Choose keycap
-	var choose := _label("[%d]  CHOOSE" % (idx + 1), 14, Color(0.04, 0.05, 0.09))
+	# Blue capsule "[n] pick"
+	var choose := _label("[%d]  pick" % (idx + 1), 15, UiTheme.WHITE)
 	choose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var cb := UiTheme._box(color, Color.WHITE, 2, 8, 6)
-	cb.border_width_bottom = 4
-	choose.add_theme_stylebox_override("normal", cb)
-	choose.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+	var pb := UiTheme.make_pill_box(UiTheme.BLUE, true)
+	pb.content_margin_top = 6
+	pb.content_margin_bottom = 6
+	choose.add_theme_stylebox_override("normal", pb)
 	v.add_child(choose)
 
 	card.gui_input.connect(func(ev: InputEvent):

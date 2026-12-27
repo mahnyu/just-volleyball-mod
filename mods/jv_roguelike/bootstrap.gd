@@ -149,7 +149,7 @@ func _build_hud() -> void:
 	panel.offset_right = -14.0
 	panel.offset_left = -14.0
 	panel.offset_top = 14.0
-	panel.add_theme_stylebox_override("panel", UiTheme.make_panel_box(UiTheme.CYAN))
+	panel.add_theme_stylebox_override("panel", UiTheme.make_pill_box(UiTheme.WHITE, true))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(panel)
 
@@ -159,9 +159,9 @@ func _build_hud() -> void:
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiTheme.style_text(status_label, 10, UiTheme.TEXT_DIM, false)
+	UiTheme.style_text(status_label, 11, UiTheme.MUTED, false)
 	column.add_child(status_label)
-	panel.modulate = Color(1, 1, 1, 0.55)
+	panel.modulate = Color(1, 1, 1, 0.7)
 
 
 func _sync_charge_bar(delta: float) -> void:
@@ -205,7 +205,7 @@ func _build_launcher() -> void:
 	bar.offset_right = 260.0
 	bar.offset_top = -88.0
 	bar.offset_bottom = -20.0
-	bar.add_theme_stylebox_override("panel", UiTheme.make_panel_box(UiTheme.GOLD))
+	bar.add_theme_stylebox_override("panel", UiTheme.make_shell_box(10))
 	launcher_layer.add_child(bar)
 
 	var row := HBoxContainer.new()
@@ -214,16 +214,16 @@ func _build_launcher() -> void:
 	bar.add_child(row)
 
 	var t_btn := Button.new()
-	t_btn.text = "▶ 3v3 TOURNAMENT"
+	t_btn.text = "3v3 tournament"
 	t_btn.custom_minimum_size = Vector2(220, 44)
-	UiTheme.apply_button(t_btn, UiTheme.CYAN.darkened(0.15), 17, 10, 8)
+	UiTheme.apply_button(t_btn, UiTheme.BLUE, 17, 999, 8)
 	t_btn.pressed.connect(func(): start_gamemode("tournament_3v3", true))
 	row.add_child(t_btn)
 
 	var p_btn := Button.new()
-	p_btn.text = "⚔ ROUNDS PvP"
+	p_btn.text = "rounds pvp"
 	p_btn.custom_minimum_size = Vector2(220, 44)
-	UiTheme.apply_button(p_btn, UiTheme.CORAL.darkened(0.1), 17, 10, 8)
+	UiTheme.apply_button(p_btn, UiTheme.PINK, 17, 999, 8)
 	p_btn.pressed.connect(func(): start_gamemode("pvp_rounds", true))
 	row.add_child(p_btn)
 

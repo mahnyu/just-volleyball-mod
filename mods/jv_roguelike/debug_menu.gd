@@ -69,8 +69,7 @@ func _process(delta: float) -> void:
 
 func _build_ui() -> void:
 	_panel = PanelContainer.new()
-	var style := UiTheme.make_panel_box(UiTheme.CYAN)
-	style.set_content_margin_all(10)
+	var style := UiTheme.make_shell_box(12)
 	_panel.add_theme_stylebox_override("panel", style)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.anchor_left = 1.0
@@ -89,18 +88,18 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.text = "JVRL DEBUG MENU  [F6 / ~ to close]"
-	UiTheme.style_text(title, 17, UiTheme.CYAN)
+	UiTheme.style_text(title, 18, UiTheme.CHARCOAL)
 	col.add_child(title)
 
 	_warn_label = Label.new()
 	_warn_label.text = "NOT IN A MATCH: ball/player 3D VFX (aura, sigil, lightning, eye trail, ball states) need a live match. Start one first."
 	_warn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.style_text(_warn_label, 13, UiTheme.GOLD)
+	UiTheme.style_text(_warn_label, 13, UiTheme.CRIMSON)
 	_warn_label.visible = false
 	col.add_child(_warn_label)
 
 	_status = Label.new()
-	UiTheme.style_text(_status, 12, UiTheme.MINT.lerp(Color.WHITE, 0.5), false)
+	UiTheme.style_text(_status, 12, UiTheme.CHARCOAL, false)
 	col.add_child(_status)
 
 	var lg := HBoxContainer.new()
@@ -146,15 +145,15 @@ func _build_ui() -> void:
 
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var tp := UiTheme._box(Color(0.03, 0.05, 0.09, 0.6), UiTheme.EDGE_DIM, 1, 6, 6)
-	var ts := UiTheme._box(UiTheme.CYAN.darkened(0.45), UiTheme.EDGE, 2, 6, 6)
-	var tu := UiTheme._box(Color(0.08, 0.11, 0.16, 0.9), UiTheme.EDGE_DIM, 1, 6, 6)
+	var tp := UiTheme._box(UiTheme.WHITE, Color(0, 0, 0, 0), 0, 14, 6)
+	var ts := UiTheme._box(UiTheme.BLUE, UiTheme.BLUE, 0, 999, 5)
+	var tu := UiTheme._box(UiTheme.YELLOW_DEEP.lerp(UiTheme.YELLOW, 0.5), Color(0, 0, 0, 0), 0, 999, 5)
 	_tabs.add_theme_stylebox_override("panel", tp)
 	_tabs.add_theme_stylebox_override("tab_selected", ts)
 	_tabs.add_theme_stylebox_override("tab_unselected", tu)
 	_tabs.add_theme_stylebox_override("tab_hovered", ts)
-	_tabs.add_theme_color_override("font_selected_color", Color.WHITE)
-	_tabs.add_theme_color_override("font_unselected_color", UiTheme.TEXT_DIM)
+	_tabs.add_theme_color_override("font_selected_color", UiTheme.WHITE)
+	_tabs.add_theme_color_override("font_unselected_color", UiTheme.CHARCOAL)
 	col.add_child(_tabs)
 
 	_build_items_tab()
@@ -180,16 +179,32 @@ func _btn(text: String, cb: Callable, tint: Color = Color(0.16, 0.20, 0.30)) -> 
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiTheme.apply_button(b, tint.lightened(0.15), 13, 6, 5)
+	UiTheme.apply_button(b, _bright(tint), 13, 999, 4)
 	b.pressed.connect(cb)
 	return b
+
+
+## Map the old dark per-button tints onto the bright palette (blue default, hue-preserving).
+func _bright(tint: Color) -> Color:
+	if tint.s < 0.2:
+		return UiTheme.LAVENDER
+	var h := tint.h
+	if h < 0.04 or h > 0.93:
+		return UiTheme.CRIMSON
+	if h < 0.14:
+		return UiTheme.YELLOW
+	if h < 0.45:
+		return UiTheme.MINT
+	if h < 0.72:
+		return UiTheme.BLUE
+	return UiTheme.PINK
 
 
 func _header(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	UiTheme.style_text(l, 13, UiTheme.GOLD)
-	l.text = text.to_upper()
+	UiTheme.style_text(l, 14, UiTheme.BLUE)
+	l.text = text.to_lower()
 	return l
 
 
@@ -206,7 +221,7 @@ func _grid(parent: Node, cols: int = 2) -> GridContainer:
 func _build_items_tab() -> void:
 	var box := _scroll_tab("Items & Styles")
 	_tag_label = Label.new()
-	_tag_label.add_theme_font_size_override("font_size", 12)
+	UiTheme.style_text(_tag_label, 12, UiTheme.CHARCOAL, false)
 	_tag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_tag_label)
 
@@ -229,7 +244,7 @@ func _build_items_tab() -> void:
 func _build_actives_tab() -> void:
 	var box := _scroll_tab("Actives [Q]")
 	_actives_info = Label.new()
-	_actives_info.add_theme_font_size_override("font_size", 13)
+	UiTheme.style_text(_actives_info, 13, UiTheme.CHARCOAL, false)
 	box.add_child(_actives_info)
 
 	box.add_child(_header("Equip Active"))
@@ -285,7 +300,7 @@ func _build_vfx_tab() -> void:
 func _build_match_tab() -> void:
 	var box := _scroll_tab("Match / Mode")
 	_match_info = Label.new()
-	_match_info.add_theme_font_size_override("font_size", 13)
+	UiTheme.style_text(_match_info, 13, UiTheme.CHARCOAL, false)
 	box.add_child(_match_info)
 
 	box.add_child(_header("Mode"))
