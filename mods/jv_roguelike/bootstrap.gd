@@ -275,14 +275,30 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 
 func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
+	var pts: int = run_state.target_points()
+	var diff: int = clampi(run_state.round_num - 1, 0, 3)
+
+	# Local matches read /root/GameConfig (team_size, set_points, sets_to_win, cpu_fill/cpu_manual).
+	var cfg_node := get_tree().root.get_node_or_null("GameConfig")
+	if cfg_node != null and is_instance_valid(cfg_node):
+		cfg_node.set("team_size", 3)
+		cfg_node.set("set_points", pts)
+		cfg_node.set("sets_to_win", 1)
+		cfg_node.set("cpu_fill", 0)
+		cfg_node.set("cpu_manual", { 1: 2, -1: 3 })
+		cfg_node.set("local_side", 1)
+		cfg_node.set("match_intro", false)
+
 	var net_node := get_tree().root.get_node_or_null("Net")
 	if net_node != null and is_instance_valid(net_node):
 		net_node.set("active", false)
 		net_node.set("practice", false)
 		net_node.set("team_size", 3)
-		net_node.set("rule_points", run_state.target_points())
+		net_node.set("rule_points", pts)
 		net_node.set("rule_sets", 1)
-		net_node.set("cpu_difficulty", clampi(run_state.round_num - 1, 0, 3))
+		net_node.set("rule_fill", 0)
+		net_node.set("rule_cpun", { 1: 2, -1: 3 })
+		net_node.set("cpu_difficulty", diff)
 		net_node.set("in_match", true)
 
 	if overlay != null and overlay.visible:
