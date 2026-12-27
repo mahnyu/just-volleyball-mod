@@ -14,6 +14,7 @@ const VfxScript = preload("vfx_manager.gd")
 const DebugMenuScript = preload("debug_menu.gd")
 const NetSyncScript = preload("net_sync.gd")
 const UiTheme = preload("ui_theme.gd")
+const ActiveRollerScript = preload("active_roller.gd")
 const MatchHudScript = preload("match_hud.gd")
 
 var run_state
@@ -26,6 +27,8 @@ var status_label: Label
 var vfx: Node
 var debug_menu: CanvasLayer
 var match_hud: CanvasLayer
+var active_roller: CanvasLayer
+var _roll_pending_mode := ""  ## non-empty: finishing the roll opens the Set 1 draft for this mode
 var charge_bar: ProgressBar
 var charge_label: Label
 var _charge_fill: StyleBoxFlat
@@ -77,6 +80,7 @@ func _ready() -> void:
 	_build_launcher()
 	_build_match_hud()
 	_build_overlay()
+	_build_active_roller()
 	_build_debug_menu()
 	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
 	_log("Data dir: %s" % OS.get_user_data_dir())
@@ -244,31 +248,72 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	if launcher_layer != null:
 		launcher_layer.visible = false
 
-	# BO3: pick a passive before Set 1 starts
-	if reset_progress and overlay != null and get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.ends_with("main.tscn"):
-		_set_num = 1
-		_you_sets = 0
-		_opp_sets = 0
-		_pending_launch_mode = mode_id
-		var starter_picks: Array = ItemDB.roll_passives(3, [])
-		var title := "3v3 TOURNAMENT (BO3) — Set 1 Passive" if mode_id == "tournament_3v3" else "ROUNDS PvP (BO3) — Set 1 Passive"
-		overlay.show_draft(starter_picks, run_state.tag_counts(), title)
-		return "Opened Set 1 passive draft for %s (BO3)" % mode_id
+	# New run from menu: roll a random Active first, then the Set 1 passive draft.
+	var in_menu: bool = get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.ends_with("main.tscn")
+	if reset_progress and overlay != null and in_menu:
+		if active_roller != null:
+			var actives: Array = ItemDB.ITEMS.filter(func(x): return x.get("kind", "passive") == "active")
+			_roll_pending_mode = mode_id
+			if active_roller.start_roll(actives):
+				return "Rolling random Active for %s..." % mode_id
+			_roll_pending_mode = ""
+		return _open_set1_draft(mode_id)
 
 	return _launch_match_scene(mode_id)
+
+
+func _open_set1_draft(mode_id: String) -> String:
+	_set_num = 1
+	_you_sets = 0
+	_opp_sets = 0
+	_pending_launch_mode = mode_id
+	var starter_picks: Array = ItemDB.roll_passives(3, [])
+	var title := "3v3 TOURNAMENT (BO3) — Set 1 Passive" if mode_id == "tournament_3v3" else "ROUNDS PvP (BO3) — Set 1 Passive"
+	overlay.show_draft(starter_picks, run_state.tag_counts(), title)
+	return "Opened Set 1 passive draft for %s (BO3)" % mode_id
+
+
+func _build_active_roller() -> void:
+	active_roller = ActiveRollerScript.new()
+	active_roller.name = "JVRLActiveRoller"
+	active_roller.rolled.connect(_on_active_rolled)
+	add_child(active_roller)
+
+
+## Replay the roll animation any time (debug); equips whatever it lands on.
+func test_active_roll() -> String:
+	if active_roller == null:
+		return "No roller"
+	var actives: Array = ItemDB.ITEMS.filter(func(x): return x.get("kind", "passive") == "active")
+	_roll_pending_mode = ""
+	return "Rolling..." if active_roller.start_roll(actives) else "No actives"
+
+
+func _on_active_rolled(item: Dictionary) -> void:
+	if run_state != null:
+		run_state.add_item(item)
+		run_state.active_charge = 100.0
+		run_state.save_meta()
+	_show_toast("Rolled Active [Q]: %s" % item.get("name", "?"))
+	var mode := _roll_pending_mode
+	_roll_pending_mode = ""
+	if mode != "" and overlay != null:
+		_open_set1_draft(mode)
 
 
 func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
 	var pts: int = run_state.target_points()
-	var diff: int = maxi(2, clampi(run_state.round_num, 2, 3))  # 2 = Hard, 3 = Max for late rounds
+	var diff: int = 3  # max stock CPU difficulty (0=easy, 1=normal, 2=hard, 3=master)
 
-	# Local matches read /root/GameConfig (team_size, set_points, sets_to_win, cpu_fill/cpu_manual).
+	# Local matches read /root/GameConfig (team_size, set_points, sets_to_win, difficulty, cpu_fill/cpu_manual).
 	var cfg_node := get_tree().root.get_node_or_null("GameConfig")
 	if cfg_node != null and is_instance_valid(cfg_node):
 		cfg_node.set("team_size", 3)
 		cfg_node.set("set_points", pts)
 		cfg_node.set("sets_to_win", 2)  # BO3
+		cfg_node.set("difficulty", diff)
+		cfg_node.set("simple_bot_serves", false)
 		cfg_node.set("cpu_fill", 0)
 		cfg_node.set("cpu_manual", { 1: 2, -1: 3 })
 		cfg_node.set("local_side", 1)

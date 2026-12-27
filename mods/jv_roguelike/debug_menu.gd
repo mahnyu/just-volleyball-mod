@@ -257,6 +257,7 @@ func _build_actives_tab() -> void:
 		var tint: Color = TIER_COLORS.get(tier, Color.WHITE).darkened(0.65)
 		g.add_child(_btn("%s (%s)" % [d["name"], tier], _on_equip_active.bind(d), tint))
 
+	box.add_child(_btn("test active roll", _on_test_roll, UiTheme.BLUE))
 	box.add_child(_header("Charge / Fire"))
 	var g2 := _grid(box)
 	g2.add_child(_btn("Fill Charge 100%", _on_fill_charge, Color(0.15, 0.35, 0.25)))
@@ -502,6 +503,12 @@ func _on_equip_active(item: Dictionary) -> void:
 	run_state.add_item(item)
 	_hud_refresh()
 	_toast("Equipped Active [Q]: %s" % item["name"])
+
+
+func _on_test_roll() -> void:
+	if bootstrap != null and bootstrap.has_method("test_active_roll"):
+		_toast(str(bootstrap.call("test_active_roll")))
+		set_open(false)
 
 
 func _on_fill_charge() -> void:
