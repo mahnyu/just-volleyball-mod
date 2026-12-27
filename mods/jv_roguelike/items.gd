@@ -1,5 +1,6 @@
 extends RefCounted
-## High-impact Item & Active Ability Catalog (rebuilt around Just Volleyball's real hooks).
+## High-impact Item & Active Ability Catalog (12 Actives + 14 Passives = 26 total).
+## Built around Just Volleyball's real verified runtime hooks.
 
 const TRANSFORMATIONS := {
 	"Block": "Iron Pillar",
@@ -12,7 +13,7 @@ const TRANSFORMATIONS := {
 }
 
 const ITEMS := [
-	# --- 6 Unmistakable Passives ---
+	# --- 14 Balanced, Game-Warping Passives ---
 	{
 		"id": "slam_dunk",
 		"name": "Slam Dunk",
@@ -69,7 +70,63 @@ const ITEMS := [
 		"tags": ["Block"],
 		"desc": "Blocks hang noticeably longer at jump apex near the net."
 	},
-	# --- 6 Rule-Breaking Active Abilities [Q] ---
+	{
+		"id": "rubber_floor",
+		"name": "Super Bounce",
+		"tier": "Common",
+		"category": "Ball Overhaul",
+		"tags": ["Block", "Defense"],
+		"desc": "Defensive/block hits keep extra horizontal speed (x1.22 XZ) for fast counters."
+	},
+	{
+		"id": "clutch_gene",
+		"name": "Clutch Gene",
+		"tier": "Rare",
+		"category": "Rally Chain",
+		"tags": ["Spike", "Jump"],
+		"desc": "While trailing in score, your team gains +22% strike power & 1.35x jump cap."
+	},
+	{
+		"id": "ace_snowball",
+		"name": "Ace Hunter",
+		"tier": "Uncommon",
+		"category": "Rally Chain",
+		"tags": ["Serve"],
+		"desc": "Scoring points while serving stacks +12% power (up to 3 stacks, resets on point lost)."
+	},
+	{
+		"id": "second_wind",
+		"name": "Second Wind",
+		"tier": "Common",
+		"category": "Conversion",
+		"tags": ["Defense", "Squad"],
+		"desc": "Losing a point grants unlimited stamina & +15% power on the next rally."
+	},
+	{
+		"id": "heavy_ball",
+		"name": "Heavy Ball",
+		"tier": "Rare",
+		"category": "Ball Overhaul",
+		"tags": ["Spike", "Block"],
+		"desc": "1.30x ball gravity for both sides — faster, heavier rallies & sharper kills."
+	},
+	{
+		"id": "curve_master",
+		"name": "Spin Doctor",
+		"tier": "Uncommon",
+		"category": "Control",
+		"tags": ["Serve", "Spike"],
+		"desc": "Serves & attacks bend cleanly (±2.6 curve) away from static defenders."
+	},
+	{
+		"id": "counter_punch",
+		"name": "Counter-Punch",
+		"tier": "Uncommon",
+		"category": "Conversion",
+		"tags": ["Defense", "Spike"],
+		"desc": "A 1st-touch dig charges your team's next attack for x1.30 power + hitstop."
+	},
+	# --- 12 Rule-Breaking Active Abilities [Q] ---
 	{
 		"id": "railgun",
 		"name": "Railgun",
@@ -123,6 +180,60 @@ const ITEMS := [
 		"category": "Active [Q]",
 		"tags": ["Jump"],
 		"desc": "Instant massive vertical launch (vy=12.5) + 1.65x jump cap + apex hang."
+	},
+	{
+		"id": "mirror_serve",
+		"name": "Mirror Serve",
+		"kind": "active",
+		"tier": "Rare",
+		"category": "Active [Q]",
+		"tags": ["Serve"],
+		"desc": "Arms a fast, late-bending serve line drive (x1.32 vel + tip_drop + ±3.8 curve)."
+	},
+	{
+		"id": "black_hole",
+		"name": "Gravity Well",
+		"kind": "active",
+		"tier": "Secret",
+		"category": "Active [Q]",
+		"tags": ["Block", "Defense"],
+		"desc": "Stalls the ball in mid-air (0.15x speed, 0.08x gravity) for ~1.1s to scramble reads."
+	},
+	{
+		"id": "sky_walk",
+		"name": "Air Step",
+		"kind": "active",
+		"tier": "Rare",
+		"category": "Active [Q]",
+		"tags": ["Jump"],
+		"desc": "Mid-air double-jump boost (vy=9.5) + forward burst to reach bad sets."
+	},
+	{
+		"id": "brick_wall",
+		"name": "Iron Repulse",
+		"kind": "active",
+		"tier": "Legendary",
+		"category": "Active [Q]",
+		"tags": ["Block"],
+		"desc": "Next opponent shot gets slammed straight back down (x1.25 inverted Z, vy=-6.0)."
+	},
+	{
+		"id": "blink_save",
+		"name": "Emergency Dive",
+		"kind": "active",
+		"tier": "Common",
+		"category": "Active [Q]",
+		"tags": ["Defense"],
+		"desc": "Lunges 40% closer to the ball's XZ and resets dive_cooldown to 0."
+	},
+	{
+		"id": "turbo_tempo",
+		"name": "Minus Tempo",
+		"kind": "active",
+		"tier": "Legendary",
+		"category": "Active [Q]",
+		"tags": ["Set", "Squad"],
+		"desc": "Next set fires razor-fast & low (x1.35 XZ, 1.4x gravity) to beat blockers."
 	}
 ]
 

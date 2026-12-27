@@ -313,20 +313,14 @@ func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
 	var pts: int = run_state.target_points()
 	var sets_needed: int = _sets_to_win_for_round(run_state.round_num) if mode_id == "tournament_3v3" else 1
-	var diff: int = 3  # max stock CPU difficulty (0=easy, 1=normal, 2=hard, 3=master)
 
-	# Local matches read /root/GameConfig (team_size, set_points, sets_to_win, difficulty, cpu_fill/cpu_manual).
+	# Only set mode/format rules (3v3, target points, BO1/BO3); preserve all of the
+	# user's own GameConfig/Net settings (difficulty, intro, camera, assists, audio, etc.).
 	var cfg_node := get_tree().root.get_node_or_null("GameConfig")
 	if cfg_node != null and is_instance_valid(cfg_node):
 		cfg_node.set("team_size", 3)
 		cfg_node.set("set_points", pts)
 		cfg_node.set("sets_to_win", sets_needed)
-		cfg_node.set("difficulty", diff)
-		cfg_node.set("simple_bot_serves", false)
-		cfg_node.set("cpu_fill", 0)
-		cfg_node.set("cpu_manual", { 1: 2, -1: 3 })
-		cfg_node.set("local_side", 1)
-		cfg_node.set("match_intro", false)
 
 	var net_node := get_tree().root.get_node_or_null("Net")
 	if net_node != null and is_instance_valid(net_node):
@@ -335,9 +329,6 @@ func _launch_match_scene(mode_id: String) -> String:
 		net_node.set("team_size", 3)
 		net_node.set("rule_points", pts)
 		net_node.set("rule_sets", sets_needed)
-		net_node.set("rule_fill", 0)
-		net_node.set("rule_cpun", { 1: 2, -1: 3 })
-		net_node.set("cpu_difficulty", diff)
 		net_node.set("in_match", true)
 
 	if overlay != null and overlay.visible:
