@@ -262,15 +262,23 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	return _launch_match_scene(mode_id)
 
 
+func _sets_to_win_for_round(r: int) -> int:
+	# Qualifiers (R1) & Quarterfinals (R2) = BO1 (1 set)
+	# Semifinals (R3) & Final (R4) = BO3 (2 sets)
+	return 1 if r <= 2 else 2
+
+
+func _round_name(r: int) -> String:
+	var names := ["QUALIFIERS", "QUARTERFINALS", "SEMIFINALS", "FINAL"]
+	return names[clampi(r - 1, 0, names.size() - 1)]
+
+
 func _open_set1_draft(mode_id: String) -> String:
 	_set_num = 1
 	_you_sets = 0
 	_opp_sets = 0
-	_pending_launch_mode = mode_id
-	var starter_picks: Array = ItemDB.roll_passives(3, [])
-	var title := "3v3 TOURNAMENT (BO3) — Set 1 Passive" if mode_id == "tournament_3v3" else "ROUNDS PvP (BO3) — Set 1 Passive"
-	overlay.show_draft(starter_picks, run_state.tag_counts(), title)
-	return "Opened Set 1 passive draft for %s (BO3)" % mode_id
+	# Passives are drafted AFTER every match (not before Match 1).
+	return _launch_match_scene(mode_id)
 
 
 func _build_active_roller() -> void:
@@ -297,13 +305,14 @@ func _on_active_rolled(item: Dictionary) -> void:
 	_show_toast("Rolled Active [Q]: %s" % item.get("name", "?"))
 	var mode := _roll_pending_mode
 	_roll_pending_mode = ""
-	if mode != "" and overlay != null:
+	if mode != "":
 		_open_set1_draft(mode)
 
 
 func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
 	var pts: int = run_state.target_points()
+	var sets_needed: int = _sets_to_win_for_round(run_state.round_num) if mode_id == "tournament_3v3" else 1
 	var diff: int = 3  # max stock CPU difficulty (0=easy, 1=normal, 2=hard, 3=master)
 
 	# Local matches read /root/GameConfig (team_size, set_points, sets_to_win, difficulty, cpu_fill/cpu_manual).
@@ -311,7 +320,7 @@ func _launch_match_scene(mode_id: String) -> String:
 	if cfg_node != null and is_instance_valid(cfg_node):
 		cfg_node.set("team_size", 3)
 		cfg_node.set("set_points", pts)
-		cfg_node.set("sets_to_win", 2)  # BO3
+		cfg_node.set("sets_to_win", sets_needed)
 		cfg_node.set("difficulty", diff)
 		cfg_node.set("simple_bot_serves", false)
 		cfg_node.set("cpu_fill", 0)
@@ -325,7 +334,7 @@ func _launch_match_scene(mode_id: String) -> String:
 		net_node.set("practice", false)
 		net_node.set("team_size", 3)
 		net_node.set("rule_points", pts)
-		net_node.set("rule_sets", 2)  # BO3
+		net_node.set("rule_sets", sets_needed)
 		net_node.set("rule_fill", 0)
 		net_node.set("rule_cpun", { 1: 2, -1: 3 })
 		net_node.set("cpu_difficulty", diff)
@@ -352,9 +361,8 @@ func _launch_match_scene(mode_id: String) -> String:
 func _round_banner_title() -> String:
 	if run_state.mode == "pvp_rounds":
 		return "ROUNDS PvP  (%d - %d)  ·  FT5" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds]
-	var opp_names := ["ROOKIES", "CLUB SQUAD", "VARSITY", "SEMIFINALS", "CHAMPIONS BOSS"]
-	var idx := clampi(run_state.round_num - 1, 0, opp_names.size() - 1)
-	return "ROUND %d  ·  %s  ·  FT%d" % [run_state.round_num, opp_names[idx], run_state.target_points()]
+	var bo := "BO1" if _sets_to_win_for_round(run_state.round_num) == 1 else "BO3"
+	return "%s  ·  %s  ·  FT%d" % [_round_name(run_state.round_num), bo, run_state.target_points()]
 
 
 func _build_overlay() -> void:
@@ -406,23 +414,20 @@ func _toggle_draft_preview() -> void:
 
 
 func _on_round_finished(won: bool) -> void:
-	# Track BO3 set wins; grant a passive at the beginning of each new set.
+	var sets_needed: int = _sets_to_win_for_round(run_state.round_num) if run_state.mode == "tournament_3v3" else 1
 	if won:
 		_you_sets += 1
 	else:
 		_opp_sets += 1
 
-	var match_over := (_you_sets >= 2 or _opp_sets >= 2)
+	var match_over := (_you_sets >= sets_needed or _opp_sets >= sets_needed)
 	if not match_over:
 		_set_num += 1
-		var count := 5 if run_state.mode == "pvp_rounds" else 3
-		var picks_s: Array = ItemDB.roll_passives(count, run_state.owned_ids)
-		var label := "SET %d (%d-%d) — Pick a Passive!" % [_set_num, _you_sets, _opp_sets]
+		var label := "set %d (%d-%d)  ·  next set" % [_set_num, _you_sets, _opp_sets]
 		_show_toast(label)
-		overlay.show_draft(picks_s, run_state.tag_counts(), label)
 		return
 
-	var match_won := (_you_sets >= 2)
+	var match_won := (_you_sets >= sets_needed)
 	_set_num = 1
 	_you_sets = 0
 	_opp_sets = 0
@@ -436,8 +441,8 @@ func _on_round_finished(won: bool) -> void:
 				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
 			_pending_launch_mode = "pvp_rounds"
-			var picks_w: Array = ItemDB.roll_passives(5, run_state.owned_ids)
-			overlay.show_draft(picks_w, run_state.tag_counts(), "Match Won (%d-%d) — Opponent Passive (1 of 5)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			var picks_w: Array = ItemDB.roll_passives(3, run_state.owned_ids)
+			overlay.show_draft(picks_w, run_state.tag_counts(), "match won (%d-%d) — pick a passive" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		else:
 			run_state.pvp_opp_rounds += 1
 			if run_state.pvp_opp_rounds >= 5:
@@ -446,32 +451,35 @@ func _on_round_finished(won: bool) -> void:
 				_show_toast("Lost the ROUNDS PvP match %d-%d." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
 			_pending_launch_mode = "pvp_rounds"
-			var picks_l: Array = ItemDB.roll_passives(5, run_state.owned_ids)
-			overlay.show_draft(picks_l, run_state.tag_counts(), "ROUNDS Catch-Up (%d-%d) — Pick Passive (1 of 5)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			var picks_l: Array = ItemDB.roll_passives(3, run_state.owned_ids)
+			overlay.show_draft(picks_l, run_state.tag_counts(), "catch-up draft (%d-%d) — pick a passive" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		return
 
 	if match_won:
-		if run_state.round_num >= 5:
+		if run_state.round_num >= 4:
 			_in_active_run = false
 			vfx.banner("TOURNAMENT CHAMPION!", "Godly")
-			_show_toast("Run complete! Beat Round 5 Boss with %s." % run_state.current_style)
+			_show_toast("Run complete! Beat the Final with %s." % run_state.current_style)
 			run_state.save_meta()
 			return
 		run_state.round_num += 1
 		_pending_launch_mode = "tournament_3v3"
+		var next_bo := "bo1" if _sets_to_win_for_round(run_state.round_num) == 1 else "bo3"
 		var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-		overlay.show_draft(picks, run_state.tag_counts(), "BO3 Won! Pick Passive for Round %d" % run_state.round_num)
+		overlay.show_draft(picks, run_state.tag_counts(), "pick a passive for %s (%s)" % [_round_name(run_state.round_num).to_lower(), next_bo])
 	else:
 		run_state.hearts = maxi(0, run_state.hearts - 1)
 		if run_state.hearts <= 0:
 			_in_active_run = false
-			vfx.banner("RUN OVER AT ROUND %d" % run_state.round_num, "Secret")
-			_show_toast("Run Over at Round %d — click 3v3 Tournament to retry!" % run_state.round_num)
+			vfx.banner("RUN OVER AT %s" % _round_name(run_state.round_num), "Secret")
+			_show_toast("Run Over at %s — click 3v3 Tournament to retry!" % _round_name(run_state.round_num))
 			run_state.reset_run()
 		else:
-			vfx.banner("BO3 LOST — %d HEARTS LEFT" % run_state.hearts, "Rare")
-			_show_toast("BO3 lost! %d Hearts left — retrying Round %d." % [run_state.hearts, run_state.round_num])
-			_launch_match_scene("tournament_3v3")
+			vfx.banner("MATCH LOST — %d HEARTS LEFT" % run_state.hearts, "Rare")
+			_show_toast("Match lost! %d Hearts left — retrying %s." % [run_state.hearts, _round_name(run_state.round_num)])
+			_pending_launch_mode = "tournament_3v3"
+			var picks_r: Array = ItemDB.roll_passives(3, run_state.owned_ids)
+			overlay.show_draft(picks_r, run_state.tag_counts(), "pick a passive to retry %s" % _round_name(run_state.round_num).to_lower())
 
 
 func _on_item_chosen(item: Dictionary) -> void:

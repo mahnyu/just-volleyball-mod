@@ -15,6 +15,8 @@ var _cards_row: HBoxContainer
 
 
 var _paused_by_us := false
+var _mouse_unlocked := false
+var _prev_mouse_mode := Input.MOUSE_MODE_VISIBLE
 
 
 func _ready() -> void:
@@ -83,6 +85,7 @@ func show_draft(choices: Array, tag_counts: Dictionary, title: String) -> void:
 
 	visible = true
 	_pause_if_in_match()
+	_unlock_mouse()
 	_backdrop.modulate.a = 0.0
 	_backdrop.create_tween().tween_property(_backdrop, "modulate:a", 1.0, 0.18)
 	for i in range(choices.size()):
@@ -113,7 +116,21 @@ func _pop_in(card: Control, delay: float) -> void:
 
 func hide_draft() -> void:
 	visible = false
+	_restore_mouse()
 	_restore_pause()
+
+
+func _unlock_mouse() -> void:
+	if not _mouse_unlocked:
+		_prev_mouse_mode = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_mouse_unlocked = true
+
+
+func _restore_mouse() -> void:
+	if _mouse_unlocked:
+		_mouse_unlocked = false
+		Input.mouse_mode = _prev_mouse_mode
 
 
 func _in_main() -> bool:
@@ -137,6 +154,7 @@ func _restore_pause() -> void:
 
 
 func _exit_tree() -> void:
+	_restore_mouse()
 	_restore_pause()
 
 
