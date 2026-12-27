@@ -14,7 +14,11 @@ var _title_label: Label
 var _cards_row: HBoxContainer
 
 
+var _paused_by_us := false
+
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 110
 	visible = false
 
@@ -57,6 +61,7 @@ func show_draft(choices: Array, tag_counts: Dictionary, title: String) -> void:
 		c.queue_free()
 
 	visible = true
+	_pause_if_in_match()
 	_backdrop.modulate.a = 0.0
 	_backdrop.create_tween().tween_property(_backdrop, "modulate:a", 1.0, 0.18)
 	for i in range(choices.size()):
@@ -97,6 +102,31 @@ func _tag_progress(item: Dictionary, tag_counts: Dictionary) -> String:
 
 func hide_draft() -> void:
 	visible = false
+	_restore_pause()
+
+
+func _in_main() -> bool:
+	if not is_inside_tree():
+		return false
+	var cur := get_tree().current_scene
+	return cur != null and cur.scene_file_path.ends_with("main.tscn")
+
+
+func _pause_if_in_match() -> void:
+	if _in_main() and not get_tree().paused:
+		get_tree().paused = true
+		_paused_by_us = true
+
+
+func _restore_pause() -> void:
+	if _paused_by_us:
+		_paused_by_us = false
+		if is_inside_tree():
+			get_tree().paused = false
+
+
+func _exit_tree() -> void:
+	_restore_pause()
 
 
 func _input(event: InputEvent) -> void:

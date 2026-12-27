@@ -14,6 +14,7 @@ const VfxScript = preload("vfx_manager.gd")
 const DebugMenuScript = preload("debug_menu.gd")
 const NetSyncScript = preload("net_sync.gd")
 const UiTheme = preload("ui_theme.gd")
+const MatchHudScript = preload("match_hud.gd")
 
 var run_state
 var hook_engine: Node
@@ -24,6 +25,7 @@ var launcher_layer: CanvasLayer
 var status_label: Label
 var vfx: Node
 var debug_menu: CanvasLayer
+var match_hud: CanvasLayer
 var charge_bar: ProgressBar
 var charge_label: Label
 var _charge_fill: StyleBoxFlat
@@ -73,6 +75,7 @@ func _ready() -> void:
 
 	_build_hud()
 	_build_launcher()
+	_build_match_hud()
 	_build_overlay()
 	_build_debug_menu()
 	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
@@ -93,6 +96,8 @@ func _process(delta: float) -> void:
 			if path.ends_with("main.tscn") and _in_active_run and vfx != null:
 				var title := _round_banner_title()
 				vfx.banner(title, "Rare" if run_state.round_num < 5 else "Secret")
+			if match_hud != null:
+				match_hud.visible = path.ends_with("main.tscn")
 			_update_hud()
 			if auto_dump:
 				dump_scene_tree()
@@ -148,34 +153,9 @@ func _build_hud() -> void:
 	panel.add_child(column)
 
 	status_label = Label.new()
-	UiTheme.style_text(status_label, 13, UiTheme.TEXT)
+	UiTheme.style_text(status_label, 10, UiTheme.TEXT_DIM, false)
 	column.add_child(status_label)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	column.add_child(row)
-
-	charge_bar = ProgressBar.new()
-	charge_bar.custom_minimum_size = Vector2(180, 14)
-	charge_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	charge_bar.max_value = 100.0
-	charge_bar.show_percentage = false
-	charge_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.03, 0.045, 0.08, 0.95)
-	back.border_color = UiTheme.EDGE
-	back.set_border_width_all(2)
-	back.set_corner_radius_all(4)
-	charge_bar.add_theme_stylebox_override("background", back)
-	_charge_fill = StyleBoxFlat.new()
-	_charge_fill.set_corner_radius_all(3)
-	charge_bar.add_theme_stylebox_override("fill", _charge_fill)
-	row.add_child(charge_bar)
-
-	charge_label = Label.new()
-	UiTheme.style_text(charge_label, 12, UiTheme.TEXT)
-	row.add_child(charge_label)
-	_sync_charge_bar(0.0)
+	panel.modulate = Color(1, 1, 1, 0.55)
 
 
 func _sync_charge_bar(delta: float) -> void:
@@ -193,6 +173,14 @@ func _sync_charge_bar(delta: float) -> void:
 	_charge_fill.shadow_size = 8 if ready_now else 0
 	charge_label.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.4))
 	charge_label.text = "[Q] %s %s" % [run_state.active_ability_name, "READY" if ready_now else "%d%%" % int(charge)]
+
+
+func _build_match_hud() -> void:
+	match_hud = MatchHudScript.new()
+	match_hud.name = "JVRLMatchHud"
+	match_hud.run_state = run_state
+	match_hud.bootstrap = self
+	add_child(match_hud)
 
 
 func _build_launcher() -> void:
@@ -344,15 +332,7 @@ func _update_hud(extra: String = "") -> void:
 	var round_num: int = run_state.round_num
 	var mode_tag := "3v3 Tourney" if run_state.mode == "tournament_3v3" else "ROUNDS PvP"
 	var role_tag: String = net_sync.role_label() if net_sync != null else "LOCAL"
-	var items_s := ""
-	if run_state.owned_items.size() > 0:
-		var names: Array[String] = []
-		for it in run_state.owned_items:
-			names.append(str(it.get("name", "?")))
-		items_s = "\nBuild: " + ", ".join(names)
-	var text := "JVRL v%s | %s | %s | %s | R%d | %dH | [F5] Demo [F6] Debug%s" % [
-		MOD_VERSION, role_tag, mode_tag, style_name, round_num, hearts, items_s
-	]
+	var text := "JVRL v%s · %s · [F5] Demo  [F6] Debug" % [MOD_VERSION, role_tag]
 	if extra != "":
 		text += "\n" + extra
 	status_label.text = text
