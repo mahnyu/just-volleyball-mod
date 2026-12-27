@@ -15,6 +15,7 @@ const DebugMenuScript = preload("debug_menu.gd")
 const NetSyncScript = preload("net_sync.gd")
 const UiTheme = preload("ui_theme.gd")
 const ActiveRollerScript = preload("active_roller.gd")
+const PauseBuildPanelScript = preload("pause_build_panel.gd")
 const MatchHudScript = preload("match_hud.gd")
 
 var run_state
@@ -27,6 +28,7 @@ var status_label: Label
 var vfx: Node
 var debug_menu: CanvasLayer
 var match_hud: CanvasLayer
+var pause_panel: CanvasLayer
 var active_roller: CanvasLayer
 var _roll_pending_mode := ""  ## non-empty: finishing the roll opens the Set 1 draft for this mode
 var charge_bar: ProgressBar
@@ -82,6 +84,7 @@ func _ready() -> void:
 	_build_overlay()
 	_build_active_roller()
 	_build_debug_menu()
+	_build_pause_panel()
 	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
 	_log("Data dir: %s" % OS.get_user_data_dir())
 	_update_hud()
@@ -363,6 +366,16 @@ func _build_overlay() -> void:
 	add_child(overlay)
 
 
+func _build_pause_panel() -> void:
+	pause_panel = PauseBuildPanelScript.new()
+	pause_panel.name = "JVRLPauseBuildPanel"
+	pause_panel.run_state = run_state
+	pause_panel.overlay = overlay
+	pause_panel.active_roller = active_roller
+	pause_panel.debug_menu = debug_menu
+	add_child(pause_panel)
+
+
 func _build_debug_menu() -> void:
 	debug_menu = DebugMenuScript.new()
 	debug_menu.name = "JVRLDebugMenu"
@@ -531,7 +544,7 @@ func dump_scene_tree() -> void:
 
 
 func _walk_node(node: Node, depth: int, lines: Array[String], interesting: Array[Dictionary]) -> void:
-	if node == hud_layer or node == launcher_layer or node == overlay or node == vfx or node == debug_menu:
+	if node == hud_layer or node == launcher_layer or node == overlay or node == vfx or node == debug_menu or node == match_hud or node == active_roller or node == pause_panel:
 		return
 	var indent := "  ".repeat(mini(depth, 16))
 	var scr: Script = node.get_script()
