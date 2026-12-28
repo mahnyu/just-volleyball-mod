@@ -145,7 +145,7 @@ func _update_q() -> void:
 		_q_style.border_width_bottom = 3
 	else:
 		_q_fill.bg_color = UiTheme.BLUE
-		_q_state.text = "%d%%  ·  %.1fs" % [int(charge), run_state.remaining_cooldown()]
+		_q_state.text = "%d%%" % int(charge)
 		_q_state.add_theme_color_override("font_color", UiTheme.MUTED)
 		_q_style.border_color = UiTheme.EDGE
 		_q_style.set_border_width_all(2)

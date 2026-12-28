@@ -130,17 +130,8 @@ func _process(delta: float) -> void:
 			ball_node.set("curve", _phantom_curve)
 			_phantom_curve = 0.0
 
-	if run_state != null and main_node != null and run_state.active_charge < 100.0:
-		if run_state.mode == "training":
-			run_state.active_charge = minf(100.0, run_state.active_charge + delta * 125.0)
-		else:
-			var real_cd := delta / maxf(Engine.time_scale, 0.05)
-			var cd_mult := 1.0
-			if run_state.has_item("quick_draw"):
-				cd_mult *= 1.25
-			if run_state.has_item("underdog") and _last_you >= 0 and _last_opp >= 0 and (_last_opp - _last_you) >= 2:
-				cd_mult *= 1.30
-			run_state.add_charge((100.0 / run_state.active_cooldown()) * cd_mult * real_cd)
+	if run_state != null and main_node != null and run_state.mode == "training" and run_state.active_charge < 100.0:
+		run_state.active_charge = minf(100.0, run_state.active_charge + delta * 125.0)
 
 	if main_node == null or not is_instance_valid(main_node):
 		return
@@ -557,8 +548,13 @@ func _handle_strike(seq: int) -> void:
 	var fx_strength := 0.0
 	var countered := false
 
-	# Small bonus charge on clean team touches (main recharge comes from each active's unique CD)
-	run_state.add_charge(8.0 if is_me else 4.0)
+	# Touch-based charge scaled uniquely per active's cost (no passive timer CDs).
+	var cd_rate: float = 10.0 / float(run_state.active_cooldown())
+	if run_state.has_item("quick_draw"):
+		cd_rate *= 1.25
+	if run_state.has_item("underdog") and _last_you >= 0 and _last_opp >= 0 and (_last_opp - _last_you) >= 2:
+		cd_rate *= 1.30
+	run_state.add_charge((22.0 if is_me else 11.0) * cd_rate)
 
 	# Track libero link passer
 	if touches == 1:
@@ -1304,7 +1300,12 @@ func _poll_scores() -> void:
 			if ball_node != null and is_instance_valid(ball_node) and ball_node.get("cross_seq") != null:
 				_fever_base_cross = int(ball_node.get("cross_seq"))
 			if you > prev_you and run_state != null:
-				run_state.add_charge(15.0)
+				var pt_rate: float = 10.0 / float(run_state.active_cooldown())
+				if run_state.has_item("quick_draw"):
+					pt_rate *= 1.25
+				if run_state.has_item("underdog") and (_last_opp - _last_you) >= 2:
+					pt_rate *= 1.30
+				run_state.add_charge(35.0 * pt_rate)
 				_win_streak = mini(_win_streak + 1, 3)
 				if run_state.has_item("adrenaline"):
 					run_state.add_charge(12.0)
