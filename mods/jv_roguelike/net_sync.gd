@@ -56,13 +56,16 @@ func _ensure_net() -> void:
 					team_props.append(pn)
 			if not team_props.is_empty():
 				print("[JVRL][NetSync] Net team/slot props: %s" % str(team_props))
-			var send_methods: Array = []
+			var sig_info: Array = []
 			for mm in net_node.get_method_list():
 				var mn := str(mm.get("name", ""))
-				if mn.contains("send") or mn.contains("event") or mn.contains("packet") or mn.contains("rpc") or mn.contains("broadcast"):
-					send_methods.append(mn)
-			if not send_methods.is_empty():
-				print("[JVRL][NetSync] Net send/event methods: %s" % str(send_methods))
+				if mn == "send_event" or mn == "send_chat" or mn == "_s_event":
+					var arg_names: Array = []
+					for a in mm.get("args", []):
+						arg_names.append("%s:%d" % [str(a.get("name", "?")), int(a.get("type", 0))])
+					sig_info.append("%s(%s)" % [mn, ", ".join(arg_names)])
+			if not sig_info.is_empty():
+				print("[JVRL][NetSync] signatures: %s" % str(sig_info))
 
 
 func _on_match_started(_arg = null) -> void:
@@ -179,8 +182,24 @@ func broadcast(kind: String, data: Dictionary) -> bool:
 		# Local/loopback test path: just log & return false (no remote peers).
 		print("[JVRL][NetSync] local packet %s" % pkt)
 		return false
-	# Try standard custom-event methods if exposed on this build's Net singleton.
-	for method_name in ["send_event", "broadcast_event", "emit_event"]:
+	# Try Net.send_event() matching its real arg count & type (Dictionary or String).
+	if net_node.has_method("send_event"):
+		var argc := 2
+		var second_is_dict := false
+		for mm in net_node.get_method_list():
+			if str(mm.get("name", "")) == "send_event":
+				var args: Array = mm.get("args", [])
+				argc = args.size()
+				if argc >= 2 and int(args[1].get("type", 0)) == TYPE_DICTIONARY:
+					second_is_dict = true
+				break
+		if argc == 1:
+			net_node.call("send_event", {"jvrl_pkt": pkt})
+		else:
+			net_node.call("send_event", "jvrl", {"jvrl_pkt": pkt} if second_is_dict else pkt)
+		print("[JVRL][NetSync] sent via Net.send_event(argc=%d, dict=%s) kind=%s" % [argc, str(second_is_dict), kind])
+		return true
+	for method_name in ["broadcast_event", "emit_event"]:
 		if net_node.has_method(method_name):
 			net_node.call(method_name, "jvrl", pkt)
 			return true
