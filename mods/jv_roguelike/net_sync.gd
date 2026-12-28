@@ -51,7 +51,7 @@ func _ensure_net() -> void:
 			print("[JVRL][NetSync] attached to /root/Net role=%s" % r)
 
 
-func _on_match_started() -> void:
+func _on_match_started(_arg = null) -> void:
 	print("[JVRL][NetSync] Steam match_started (role=%s, lobby=%s)" % [role_label(), str(steam_lobby_id())])
 	steam_match_started.emit()
 

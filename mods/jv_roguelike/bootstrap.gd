@@ -409,7 +409,7 @@ func _launch_match_scene(mode_id: String) -> String:
 	# Only set mode/format rules (3v3, target points, sets to win); preserve all of the
 	# user's own GameConfig/Net settings (difficulty, intro, camera, assists, audio, etc.).
 	var cfg_node := get_tree().root.get_node_or_null("GameConfig")
-	if cfg_node != null and is_instance_valid(cfg_node) and not in_steam:
+	if cfg_node != null and is_instance_valid(cfg_node):
 		cfg_node.set("team_size", 3)
 		cfg_node.set("set_points", pts)
 		cfg_node.set("sets_to_win", sets_needed)
@@ -419,7 +419,8 @@ func _launch_match_scene(mode_id: String) -> String:
 	var net_node := get_tree().root.get_node_or_null("Net")
 	if net_node != null and is_instance_valid(net_node):
 		if in_steam:
-			# Preserve active Steam lobby; host configures ROUNDS rules and broadcasts start.
+			# Preserve active Steam lobby; host configures ROUNDS rules and tries the real lobby start method
+			# instead of forcing change_scene_to_file() out from under the lobby (which dumped you in 6v6 bots).
 			if net_sync.is_host():
 				net_node.set("team_size", 3)
 				net_node.set("rule_points", pts)
@@ -427,9 +428,16 @@ func _launch_match_scene(mode_id: String) -> String:
 				net_node.set("rule_intro", false)
 				net_node.set("rule_replays", false)
 				net_node.set("practice", false)
-				net_node.set("in_match", true)
 				net_sync.send_round_state(run_state.pvp_you_rounds, run_state.pvp_opp_rounds)
 				net_sync.send_banner("rounds pvp (%d-%d) · steam" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Rare")
+				for m in ["start_match", "begin_match", "launch_match"]:
+					if net_node.has_method(m):
+						net_node.call(m)
+						_log("Started Steam lobby match via Net.%s()" % m)
+						return "Launched ROUNDS PvP (Steam)"
+			_update_hud("ROUNDS PvP armed — hit Start in your Steam lobby!")
+			_log("ROUNDS PvP (Steam) armed; waiting for lobby Start (avoids 6v6 bot desync)")
+			return "ROUNDS PvP (Steam) armed — hit Start in lobby"
 		else:
 			net_node.set("active", false)
 			# Training uses a real local 3v3 match (set_points=99) so you actually get 2 CPU teammates!
