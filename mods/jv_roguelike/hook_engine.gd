@@ -14,6 +14,7 @@ signal ball_state_changed(state_name: String)
 
 const ItemDB = preload("items.gd")
 const MAX_BALL_SPEED := 40.0
+const MAX_STRIKE_MULT := 1.85
 
 var run_state
 var net_sync: Node
@@ -527,12 +528,13 @@ func _handle_strike(seq: int) -> void:
 		notes.append("DOUBLE IMPACT x1.25")
 		chips.append(["DOUBLE IMPACT x1.25", Color(0.25, 0.85, 1.0)])
 
+	var is_local_team: bool = (int(hitter_side) == my_side)
 	# Item: Counter-Punch (1st-touch dig charges next attack x1.30 + hitstop)
-	if touches == 1 and dig_w > 0.1 and _has_passive_for(hitter, "counter_punch"):
+	if is_local_team and touches == 1 and dig_w > 0.1 and _has_passive_for(hitter, "counter_punch"):
 		_counter_charged = true
 		notes.append("Counter-Punch charged!")
 		chips.append(["COUNTER READY", Color(0.45, 0.95, 0.80)])
-	if _counter_charged and (touches >= 2 or vel.y < 1.5):
+	if is_local_team and _counter_charged and (touches >= 2 or vel.y < 1.5):
 		_counter_charged = false
 		mult *= 1.30
 		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.08))
@@ -542,13 +544,13 @@ func _handle_strike(seq: int) -> void:
 
 	var vel_dirty := false
 
-	# Item: Clutch Gene (trailing in score)
-	if run_state.has_item("clutch_gene") and _last_you >= 0 and _last_opp >= 0 and _last_you < _last_opp:
+	# Item: Clutch Gene (trailing in score — local team only)
+	if is_local_team and run_state.has_item("clutch_gene") and _last_you >= 0 and _last_opp >= 0 and _last_you < _last_opp:
 		mult *= 1.22
 		chips.append(["CLUTCH x1.22", Color(1.0, 0.40, 0.55)])
 
-	# Item: Second Wind (rally after losing a point)
-	if _second_wind_active:
+	# Item: Second Wind (rally after losing a point — local team only)
+	if is_local_team and _second_wind_active:
 		mult *= 1.15
 		chips.append(["SECOND WIND x1.15", Color(0.45, 0.95, 0.80)])
 
@@ -558,14 +560,14 @@ func _handle_strike(seq: int) -> void:
 		ball_node.set("curve", cdir * 2.6)
 		notes.append("SPIN DOCTOR")
 
-	# Item: Rally Fever pace boost (while active)
-	if _rally_fever_on:
+	# Item: Rally Fever pace boost (while active — local team only)
+	if is_local_team and _rally_fever_on:
 		mult *= 1.20
 		notes.append("FEVER x1.20")
 		chips.append(["FEVER x1.20", Color(1.0, 0.84, 0.20)])
 
-	# Item: BFFs! strong teammate attack power boost (attacks only — never blast passes/sets!)
-	if is_bot and run_state.has_item("bffs") and touches >= 2 and vel.y < 1.5:
+	# Item: BFFs! strong teammate attack power boost (local bots, attacks only — never blast passes/sets!)
+	if is_local_team and is_bot and run_state.has_item("bffs") and touches >= 2 and vel.y < 1.5:
 		mult *= 1.40
 		notes.append("BFFs x1.40")
 		chips.append(["BFFs x1.40", Color(0.55, 0.95, 0.60)])
@@ -640,6 +642,9 @@ func _handle_strike(seq: int) -> void:
 			fx_label = "SLAM DUNK!"
 			fx_color = Color(1.0, 0.40, 0.05)
 			fx_strength = 1.25
+
+	# Hard multiplier cap prevents runaway stacking across passives + active + style.
+	mult = minf(mult, MAX_STRIKE_MULT)
 
 	if absf(mult - 1.0) > 0.01:
 		var out_vel: Vector3 = vel * mult
@@ -768,7 +773,7 @@ func _tick_magnet_hands(delta: float) -> void:
 		return
 	if not _is_user_bumping_or_setting(local_player):
 		return
-	if bool(ball_node.get("frozen")):
+	if bool(ball_node.get("frozen")) or bool(ball_node.get("serve_held")) or bool(ball_node.get("down")):
 		return
 	var vel = ball_node.get("vel")
 	if not (vel is Vector3):
@@ -830,8 +835,12 @@ func trigger_active_ability() -> String:
 		_announce_active(ability)
 		return "Requested %s (sent to host)" % run_state.active_ability_name
 	run_state.active_charge = 0.0
+	var exec_msg := _execute_active(ability, local_player, true)
+	if exec_msg.begins_with("WAIT:"):
+		run_state.active_charge = 100.0
+		return exec_msg.substr(5).strip_edges()
 	_announce_active(ability)
-	return _execute_active(ability, local_player, true)
+	return exec_msg
 
 
 ## Register a remote Steam client's drafted passive so host applies it on their hits.
@@ -862,6 +871,12 @@ func _has_passive_for(actor: Node, item_id: String) -> bool:
 	return false
 
 
+func _is_ball_live() -> bool:
+	if ball_node == null or not is_instance_valid(ball_node):
+		return false
+	return not bool(ball_node.get("frozen")) and not bool(ball_node.get("serve_held")) and not bool(ball_node.get("down"))
+
+
 func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 	if actor == null or not is_instance_valid(actor):
 		actor = _find_local_player()
@@ -869,6 +884,8 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 	var aside := int(actor.get("team_side")) if actor != null and actor.get("team_side") != null else 1
 	match ability:
 		"flash_step":
+			if not _is_ball_live():
+				return "WAIT: Ball not in play"
 			if actor is Node3D and is_instance_valid(actor) and ball_node is Node3D and is_instance_valid(ball_node):
 				var lp := actor as Node3D
 				var dest: Vector3 = (ball_node as Node3D).global_position
@@ -886,6 +903,8 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 				return "FLASH STEP!"
 			return "FLASH STEP (no match)"
 		"tractor_pull":
+			if not _is_ball_live():
+				return "WAIT: Ball not in play"
 			if actor is Node3D and is_instance_valid(actor) and ball_node is Node3D and is_instance_valid(ball_node):
 				var lp := actor as Node3D
 				var b := ball_node as Node3D
@@ -903,16 +922,15 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 					pull_xz = horiz.normalized() * speed
 				var vy := clampf(4.8 + dist * 0.45, 5.0, 8.8)
 				var pull_vel := Vector3(pull_xz.x, vy, pull_xz.y)
-				ball_node.set("frozen", false)
-				ball_node.set("serve_held", false)
-				ball_node.set("down", false)
 				ball_node.set("vel", pull_vel)
 				_just_bounced = false
 				_log_line("TRACTOR PULL b=%s -> inbounds=%s (player=%s dist=%.2f) vel %s -> %s" % [
 					str(b.global_position), str(target), str(lp.global_position), dist, str(before_vel), str(pull_vel)])
 				return "TRACTOR PULL!"
-			return "TRACTOR PULL (no ball)"
+			return "WAIT: TRACTOR PULL (no ball)"
 		"time_freeze_set":
+			if not _is_ball_live():
+				return "WAIT: Ball not in play"
 			Engine.time_scale = 0.45
 			_slowmo_timer = 0.9
 			_zero_g_pending = true
@@ -1000,6 +1018,8 @@ func _trigger_minus_tempo(requester: Node = null) -> String:
 				best_bot = p
 	if best_bot == null:
 		return "MINUS TEMPO (no CPU teammate)"
+	if not _is_ball_live():
+		return "WAIT: Ball not in play"
 	var bp := (ball_node as Node3D).global_position
 	var mp := (best_bot as Node3D).global_position
 	var side := int(best_bot.get("team_side")) if best_bot.get("team_side") != null else 1
@@ -1009,9 +1029,6 @@ func _trigger_minus_tempo(requester: Node = null) -> String:
 	var speed := clampf(horiz.length() * 2.8, 5.5, 16.0)
 	var set_xz := (horiz.normalized() * speed) if horiz.length() > 0.2 else Vector2.ZERO
 	var set_vel := Vector3(set_xz.x, clampf(4.6 + horiz.length() * 0.25, 4.6, 6.8), set_xz.y)
-	ball_node.set("frozen", false)
-	ball_node.set("serve_held", false)
-	ball_node.set("down", false)
 	ball_node.set("vel", set_vel)
 	best_bot.set("stamina_unlimited", true)
 	best_bot.set("stamina", 100.0)
