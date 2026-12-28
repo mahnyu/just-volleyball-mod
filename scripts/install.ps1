@@ -15,7 +15,7 @@ $candidates = @(
 )
 $srcDir = $candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'bootstrap.gd') } | Select-Object -First 1
 if (!$srcDir) {
-    throw "Could not find JVRLMod bootstrap.gd next to this installer (checked: $($candidates -join ', '))"
+    throw "Could not find JVRLMod\bootstrap.gd next to this installer.`nMake sure you EXTRACTED the entire zip first (do not run install.bat from inside the zip!)."
 }
 
 function Find-SteamJustVolleyball {
@@ -47,24 +47,38 @@ function Find-SteamJustVolleyball {
 }
 
 if (!$Game) {
+    $detected = ''
     if (Test-Path -LiteralPath (Join-Path $repoRoot 'volleyball.exe')) {
-        $Game = $repoRoot
+        $detected = $repoRoot
     } elseif (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'volleyball.exe')) {
-        $Game = $PSScriptRoot
-    } elseif (Test-Path -LiteralPath 'D:\Games\just-volleyball-mod\sandbox\volleyball.exe') {
-        $Game = 'D:\Games\just-volleyball-mod\sandbox'
+        $detected = $PSScriptRoot
     } else {
-        $Game = Find-SteamJustVolleyball
+        $detected = Find-SteamJustVolleyball
+    }
+
+    Write-Output '============================================'
+    Write-Output '  JVRLMod Universal Installer'
+    Write-Output '============================================'
+    Write-Output "Source: $srcDir"
+    Write-Output ''
+    if ($detected) {
+        Write-Output "Detected Just Volleyball at:"
+        Write-Output "  $detected"
+        Write-Output ''
+        $ans = Read-Host 'Press ENTER to install here, or paste a different folder path'
+        if ($ans.Trim()) {
+            $Game = $ans.Trim().Trim('"')
+        } else {
+            $Game = $detected
+        }
+    } else {
+        Write-Output 'Could not auto-detect Just Volleyball.'
+        $ans = Read-Host 'Paste the full folder path containing volleyball.exe'
+        $Game = $ans.Trim().Trim('"')
     }
 }
 
 if (!$Game -or !(Test-Path -LiteralPath (Join-Path $Game 'volleyball.exe'))) {
-    $prompt = Read-Host 'Paste the full folder path containing volleyball.exe (e.g. C:\Program Files (x86)\Steam\steamapps\common\just volleyball)'
-    $Game = $prompt.Trim().Trim('"')
-}
-
-$exe = Join-Path $Game 'volleyball.exe'
-if (!(Test-Path -LiteralPath $exe)) {
     throw "volleyball.exe not found at: $Game"
 }
 
@@ -76,13 +90,25 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 
 New-Item -ItemType Directory -Force -Path $modDir | Out-Null
 
-# Only copy when source and destination are different folders (safe if user dragged JVRLMod into game folder first).
+# Copy all .gd files and verify count explicitly.
 $srcResolved = (Resolve-Path -LiteralPath $srcDir).Path
 $dstResolved = (Resolve-Path -LiteralPath $modDir).Path
+$gdFiles = @(Get-ChildItem -LiteralPath $srcResolved -Filter '*.gd' -File)
+if ($gdFiles.Count -eq 0) {
+    throw "No .gd files found in $srcResolved"
+}
+$copied = 0
 if ($srcResolved.TrimEnd('\') -ine $dstResolved.TrimEnd('\')) {
-    Get-ChildItem -Path $srcDir -Filter '*.gd' | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $modDir $_.Name) -Force
+    foreach ($f in $gdFiles) {
+        Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dstResolved $f.Name) -Force
+        $copied++
     }
+} else {
+    $copied = $gdFiles.Count
+}
+
+if (!(Test-Path -LiteralPath (Join-Path $dstResolved 'bootstrap.gd'))) {
+    throw "Copy verification failed: bootstrap.gd missing at $dstResolved"
 }
 
 # Build override.cfg entry using an absolute forward-slash path (res:// points into the encrypted .pck).
@@ -106,10 +132,17 @@ if ($text -match '(?m)^[ \t]*JVRLMod[ \t]*=') {
 }
 
 [IO.File]::WriteAllText($cfgPath, $text, $utf8)
-Write-Output ""
-Write-Output "SUCCESS! Installed JVRLMod to: $dstResolved"
-Write-Output "Updated: $cfgPath"
-Write-Output "  $entry"
-Write-Output ""
-Write-Output "Launch Just Volleyball normally through Steam."
-Write-Output "Keys: [Q]=Active, [F5]=Demo, [F6]/~=Debug menu, [F8]=Dump scene tree, [F9]=Draft preview."
+
+if (!(Test-Path -LiteralPath $cfgPath) -or !((Get-Content -LiteralPath $cfgPath -Raw) -match 'JVRLMod=')) {
+    throw "override.cfg verification failed at $cfgPath"
+}
+
+Write-Output ''
+Write-Output "SUCCESS! ($copied .gd files ready)"
+Write-Output "  Game folder:  $Game"
+Write-Output "  Mod folder:   $dstResolved"
+Write-Output "  override.cfg: $cfgPath"
+Write-Output "  Autoload:     $entry"
+Write-Output ''
+Write-Output 'Launch Just Volleyball normally through Steam.'
+Write-Output 'Keys: [Q]=Active, [F5]=Demo, [F6]/~=Debug menu, [F8]=Dump scene tree, [F9]=Draft preview.'
