@@ -291,7 +291,7 @@ func _build_launcher() -> void:
 
 ## Start the actual gamemode loop:
 ## - tournament_3v3: random Active -> starting passive draft -> R1 (QF FT5) -> win drafts a passive -> Semi (FT5) -> Final (FT7); loss costs a heart, no draft
-## - pvp_rounds: random Active -> starting passive draft -> R1 -> loser drafts a catch-up passive -> next round (FT5 each, first to 3 rounds)
+## - pvp_rounds: random Active -> starting passive draft -> BO5 (first to 3 sets, 5 sets max, FT5 pts/set) -> Pick 3 passive after each set
 func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	if run_state == null:
 		return "No run state"
@@ -496,9 +496,9 @@ func _toggle_draft_preview() -> void:
 		overlay.hide_draft()
 		return
 	var is_pvp: bool = (run_state.mode == "pvp_rounds")
-	var count := 5 if is_pvp else 3
-	var title := "ROUNDS PvP — Loser Picks 1 of 5" if is_pvp else "3v3 Tournament — Draft 1 of 3"
-	var picks: Array = ItemDB.roll_choices(count, run_state.owned_ids)
+	var count := 3
+	var title := "rounds pvp — pick 1 of 3 passives" if is_pvp else "3v3 Tournament — Draft 1 of 3"
+	var picks: Array = ItemDB.roll_passives(count, run_state.owned_ids) if is_pvp else ItemDB.roll_choices(count, run_state.owned_ids)
 	overlay.show_draft(picks, run_state.tag_counts(), title)
 
 
@@ -531,10 +531,9 @@ func _on_round_finished(won: bool) -> void:
 				vfx.banner("rounds victory (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Godly")
 				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
-			# True ROUNDS rule: winner does NOT draft — only the loser gets a catch-up passive.
-			vfx.banner("round won (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Rare")
-			_show_toast("Round won (%d-%d)! Next round starts." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
-			_launch_match_scene("pvp_rounds")
+			_pending_launch_mode = "pvp_rounds"
+			var picks_w: Array = ItemDB.roll_passives(3, run_state.owned_ids)
+			overlay.show_draft(picks_w, run_state.tag_counts(), "set won (%d-%d) — pick a passive for next set" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		else:
 			run_state.pvp_opp_rounds += 1
 			if run_state.pvp_opp_rounds >= 3:
@@ -544,7 +543,7 @@ func _on_round_finished(won: bool) -> void:
 				return
 			_pending_launch_mode = "pvp_rounds"
 			var picks_l: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-			overlay.show_draft(picks_l, run_state.tag_counts(), "catch-up draft (%d-%d) — pick a passive" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			overlay.show_draft(picks_l, run_state.tag_counts(), "set lost (%d-%d) — pick a passive for next set" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		return
 
 	if match_won:
