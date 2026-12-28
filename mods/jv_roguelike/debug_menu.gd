@@ -552,7 +552,7 @@ func _on_fire_active() -> void:
 
 const PRESETS := {
 	"Sky King": {"items": ["slam_dunk", "double_impact", "rally_fever"], "active": "railgun"},
-	"Iron Pillar": {"items": ["counter_punch", "magnet_hands", "ghost_touch"], "active": "tractor_pull"},
+	"Iron Pillar": {"items": ["counter_punch", "magnet_hands", "ghost_touch"], "active": "brick_wall"},
 	"Triple Threat": {"items": ["rally_fever", "double_impact", "bffs"], "active": "turbo_tempo"}
 }
 

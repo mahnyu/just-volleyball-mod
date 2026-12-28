@@ -84,7 +84,7 @@ const ITEMS := [
 		"tier": "Rare",
 		"category": "Ball Overhaul",
 		"tags": ["Spike", "Block"],
-		"desc": "1.30x ball gravity for both sides — faster, heavier rallies & sharper kills."
+		"desc": "1.30x ball gravity for both sides in rallies (does not apply on serves)."
 	},
 	{
 		"id": "curve_master",
@@ -198,16 +198,16 @@ const ITEMS := [
 		"tags": ["Jump", "Spike"],
 		"desc": "Each consecutive point won stacks +10% attack power (up to +30%), resets on loss."
 	},
-	# --- 9 Distinct, High-Impact Active Abilities [Q] ---
+	# --- 7 Distinct, High-Impact Active Abilities [Q] ---
 	{
 		"id": "railgun",
 		"name": "Railgun",
 		"kind": "active",
 		"tier": "Godly",
 		"category": "Active [Q]",
-		"cooldown": 12.0,
+		"cooldown": 24.0,
 		"tags": ["Spike"],
-		"desc": "Next strike fires at x1.40 velocity (capped at 40 m/s) with heavy hitstop & crush. (12s cd)"
+		"desc": "Next strike fires at x1.40 velocity (capped at 40 m/s) with heavy hitstop & crush."
 	},
 	{
 		"id": "flash_step",
@@ -215,29 +215,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Rare",
 		"category": "Active [Q]",
-		"cooldown": 8.0,
+		"cooldown": 10.0,
 		"tags": ["Jump", "Defense"],
-		"desc": "Dashes to the ball's predicted landing on your side with an upward hop. (8s cd)"
-	},
-	{
-		"id": "tractor_pull",
-		"name": "Tractor Pull",
-		"kind": "active",
-		"tier": "Secret",
-		"category": "Active [Q]",
-		"cooldown": 9.0,
-		"tags": ["Defense"],
-		"desc": "Arms next touch: redirects your hit strictly inbounds to a clean front-center set. (9s cd)"
-	},
-	{
-		"id": "time_freeze_set",
-		"name": "Time-Freeze Set",
-		"kind": "active",
-		"tier": "Legendary",
-		"category": "Active [Q]",
-		"cooldown": 11.0,
-		"tags": ["Set"],
-		"desc": "Arms next touch: slows time (0.45x) and floats the ball (0.25g) on contact for a hang-time set. (11s cd)"
+		"desc": "Dashes to the ball's predicted landing on your side with an upward hop."
 	},
 	{
 		"id": "knuckle_chaos",
@@ -245,9 +225,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Godly",
 		"category": "Active [Q]",
-		"cooldown": 13.0,
+		"cooldown": 22.0,
 		"tags": ["Serve", "Spike"],
-		"desc": "Next hit becomes a float-serve knuckleball with strong oscillating curve. (13s cd)"
+		"desc": "Next hit becomes a float-serve knuckleball with strong oscillating curve."
 	},
 	{
 		"id": "boom_jump",
@@ -255,9 +235,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Rare",
 		"category": "Active [Q]",
-		"cooldown": 6.5,
+		"cooldown": 7.5,
 		"tags": ["Jump"],
-		"desc": "Instant massive vertical launch (vy=12.5) + 1.65x jump cap + apex hang. (6.5s cd)"
+		"desc": "Instant massive vertical launch (vy=12.5) + 1.65x jump cap + apex hang."
 	},
 	{
 		"id": "sky_walk",
@@ -265,9 +245,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Rare",
 		"category": "Active [Q]",
-		"cooldown": 5.0,
+		"cooldown": 6.0,
 		"tags": ["Jump"],
-		"desc": "Mid-air double-jump boost (vy=9.5) + forward burst to reach bad sets. (5s cd)"
+		"desc": "Mid-air double-jump boost (vy=9.5) + forward burst to reach bad sets."
 	},
 	{
 		"id": "brick_wall",
@@ -275,9 +255,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Legendary",
 		"category": "Active [Q]",
-		"cooldown": 14.0,
+		"cooldown": 18.0,
 		"tags": ["Block"],
-		"desc": "Next opponent shot gets slammed straight back down (x1.25 inverted Z, vy=-6.0). (14s cd)"
+		"desc": "Next opponent shot gets slammed straight back down (x1.25 inverted Z, vy=-6.0)."
 	},
 	{
 		"id": "phantom_cross",
@@ -285,9 +265,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Secret",
 		"category": "Active [Q]",
-		"cooldown": 12.5,
+		"cooldown": 16.0,
 		"tags": ["Spike", "Set"],
-		"desc": "Arms next attack: snaps curve hard the opposite way after 0.25s + x1.25 power. (12.5s cd)"
+		"desc": "Arms next attack: snaps curve hard the opposite way after 0.25s + x1.25 power."
 	}
 ]
 

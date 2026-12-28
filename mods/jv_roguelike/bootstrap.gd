@@ -2,7 +2,7 @@ extends Node
 ## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
 ## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
 
-const MOD_VERSION := "0.3.10"
+const MOD_VERSION := "0.3.11"
 const DUMP_TXT := "user://jv_inspector_dump.txt"
 const DUMP_JSON := "user://jv_inspector_dump.json"
 
@@ -17,6 +17,7 @@ const UiTheme = preload("ui_theme.gd")
 const ActiveRollerScript = preload("active_roller.gd")
 const PauseBuildPanelScript = preload("pause_build_panel.gd")
 const MatchHudScript = preload("match_hud.gd")
+const VictoryGunScript = preload("victory_gun.gd")
 
 var run_state
 var hook_engine: Node
@@ -30,6 +31,7 @@ var debug_menu: CanvasLayer
 var match_hud: CanvasLayer
 var pause_panel: CanvasLayer
 var active_roller: CanvasLayer
+var victory_gun: CanvasLayer
 var _roll_pending_mode := ""  ## non-empty: finishing the roll opens the Set 1 draft for this mode
 var charge_bar: ProgressBar
 var charge_label: Label
@@ -97,6 +99,11 @@ func _ready() -> void:
 	_build_active_roller()
 	_build_debug_menu()
 	_build_pause_panel()
+	victory_gun = VictoryGunScript.new()
+	victory_gun.name = "JVRLVictoryGun"
+	victory_gun.hook_engine = hook_engine
+	victory_gun.vfx = vfx
+	add_child(victory_gun)
 	_rebind_conflicting_q_actions()
 	_log("JVRLMod v%s loaded (Godot %s)" % [MOD_VERSION, Engine.get_version_info().get("string", "?")])
 	_log("Data dir: %s" % OS.get_user_data_dir())
@@ -113,8 +120,17 @@ func _process(delta: float) -> void:
 			if _mp_waiting_for_peer:
 				_mp_waiting_for_peer = false
 				var m := _pending_launch_mode if _pending_launch_mode != "" else "pvp_rounds"
-				_show_toast("Draft timer up — launching next set!")
-				_launch_match_scene(m)
+				_pending_launch_mode = ""
+				var in_live_steam_match: bool = (net_sync != null and net_sync.in_steam_lobby() and get_tree().current_scene != null and get_tree().current_scene.scene_file_path.ends_with("main.tscn"))
+				if in_live_steam_match:
+					if overlay != null and overlay.visible:
+						overlay.hide_draft()
+					if hook_engine != null:
+						hook_engine._round_lock = false
+					_show_toast("Draft timer up — next set starting!")
+				else:
+					_show_toast("Draft timer up — launching next set!")
+					_launch_match_scene(m)
 			elif overlay != null and overlay.visible and _pending_launch_mode == "pvp_rounds":
 				var first_choices: Array = overlay.get("_choices")
 				if first_choices is Array and not first_choices.is_empty():
@@ -130,6 +146,8 @@ func _process(delta: float) -> void:
 			_log("Scene changed -> %s (root: %s)" % [path, cur.name])
 			if launcher_layer != null:
 				launcher_layer.visible = (path.ends_with("menu.tscn") or path.ends_with("title.tscn"))
+			if victory_gun != null and not path.ends_with("main.tscn"):
+				victory_gun.deactivate()
 			if path.ends_with("main.tscn"):
 				_rebind_conflicting_q_actions()
 			if path.ends_with("main.tscn") and _in_active_run and vfx != null:
@@ -320,6 +338,16 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	if reset_progress:
 		run_state.reset_run()
 		_losses_since_active_offer = 0
+		_set_num = 1
+		_you_sets = 0
+		_opp_sets = 0
+		_pending_launch_mode = ""
+		_roll_pending_mode = ""
+		_mp_waiting_for_peer = false
+		_mp_peer_picked = false
+		_mp_draft_timer = 0.0
+		if hook_engine != null:
+			hook_engine._reset_match_state()
 	run_state.mode = mode_id
 	_in_active_run = true
 
@@ -327,6 +355,8 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 		debug_menu.set_open(false)
 	if launcher_layer != null:
 		launcher_layer.visible = false
+	if victory_gun != null:
+		victory_gun.deactivate()
 
 	# Training mode skips the random roller and goes straight into 3v3 practice with instant [Q].
 	if mode_id == "training":
@@ -400,6 +430,8 @@ func _on_active_rolled(item: Dictionary) -> void:
 
 func _launch_match_scene(mode_id: String) -> String:
 	_pending_launch_mode = ""
+	if hook_engine != null:
+		hook_engine._reset_match_state()
 	var is_training := (mode_id == "training")
 	var is_pvp := (mode_id == "pvp_rounds")
 	var in_steam: bool = (is_pvp and net_sync != null and net_sync.in_steam_lobby())
@@ -453,6 +485,8 @@ func _launch_match_scene(mode_id: String) -> String:
 		overlay.hide_draft()
 	if launcher_layer != null:
 		launcher_layer.visible = false
+	if victory_gun != null:
+		victory_gun.deactivate()
 
 	var label := "Training (3v3)" if is_training else ("3v3 Tournament" if mode_id == "tournament_3v3" else ("ROUNDS PvP (Steam)" if in_steam else "ROUNDS PvP (Local)"))
 	_log("Launching gamemode -> %s (pts=%d, round=%d)" % [label, run_state.target_points(), run_state.round_num])
@@ -559,8 +593,18 @@ func _on_round_finished(won: bool) -> void:
 			run_state.pvp_you_rounds += 1
 			if run_state.pvp_you_rounds >= 5:
 				_in_active_run = false
-				vfx.banner("rounds victory (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Godly")
-				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+				_pending_launch_mode = ""
+				var final_you: int = run_state.pvp_you_rounds
+				var final_opp: int = run_state.pvp_opp_rounds
+				vfx.banner("rounds victory (%d-%d)!" % [final_you, final_opp], "Godly")
+				_show_toast("You won the ROUNDS PvP match %d-%d! Pick a mode to rematch." % [final_you, final_opp])
+				run_state.reset_run()
+				if hook_engine != null:
+					hook_engine._reset_match_state()
+				if launcher_layer != null:
+					launcher_layer.visible = true
+				if victory_gun != null:
+					victory_gun.activate()
 				return
 			_pending_launch_mode = "pvp_rounds"
 			_start_mp_draft_pause("set won (%d-%d) — pick a passive (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], 0.0)
@@ -569,8 +613,16 @@ func _on_round_finished(won: bool) -> void:
 			_losses_since_active_offer += 1
 			if run_state.pvp_opp_rounds >= 5:
 				_in_active_run = false
-				vfx.banner("ROUNDS DEFEAT (%d-%d)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Secret")
-				_show_toast("Lost the ROUNDS PvP match %d-%d." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+				_pending_launch_mode = ""
+				var final_you: int = run_state.pvp_you_rounds
+				var final_opp: int = run_state.pvp_opp_rounds
+				vfx.banner("ROUNDS DEFEAT (%d-%d)" % [final_you, final_opp], "Secret")
+				_show_toast("Lost the ROUNDS PvP match %d-%d. Pick a mode to rematch." % [final_you, final_opp])
+				run_state.reset_run()
+				if hook_engine != null:
+					hook_engine._reset_match_state()
+				if launcher_layer != null:
+					launcher_layer.visible = true
 				return
 			_pending_launch_mode = "pvp_rounds"
 			# Small catch-up rarity buff for the set loser.
@@ -580,11 +632,19 @@ func _on_round_finished(won: bool) -> void:
 	if match_won:
 		if run_state.round_num >= 3:
 			_in_active_run = false
+			_pending_launch_mode = ""
 			run_state.champion_wins += 1
 			run_state.best_round = maxi(run_state.best_round, 3)
 			vfx.banner("tournament champion!", "Godly")
-			_show_toast("Champion! Wins: %d (style: %s)" % [run_state.champion_wins, run_state.current_style])
+			_show_toast("Champion! Wins: %d (style: %s) — pick a mode to play again!" % [run_state.champion_wins, run_state.current_style])
 			run_state.save_meta()
+			run_state.reset_run()
+			if hook_engine != null:
+				hook_engine._reset_match_state()
+			if launcher_layer != null:
+				launcher_layer.visible = true
+			if victory_gun != null:
+				victory_gun.activate()
 			return
 		# Heart recovery after winning Semifinals (heading into Final!)
 		var heal_note := ""
@@ -608,14 +668,22 @@ func _on_round_finished(won: bool) -> void:
 		_losses_since_active_offer += 1
 		if run_state.hearts <= 0:
 			_in_active_run = false
+			_pending_launch_mode = ""
 			vfx.banner("RUN OVER AT %s" % _round_name(run_state.round_num), "Secret")
 			_show_toast("Run Over at %s — click 3v3 Tournament to retry!" % _round_name(run_state.round_num))
 			run_state.reset_run()
+			if hook_engine != null:
+				hook_engine._reset_match_state()
+			if launcher_layer != null:
+				launcher_layer.visible = true
 		else:
 			# No passive draft on Tournament loss (prevents farming passives by throwing matches).
+			_pending_launch_mode = ""
 			vfx.banner("match lost — %d hearts left" % run_state.hearts, "Rare")
 			_show_toast("Match lost! %d Hearts left — retrying %s." % [run_state.hearts, _round_name(run_state.round_num)])
-			_launch_match_scene("tournament_3v3")
+			if hook_engine != null:
+				hook_engine._reset_match_state()
+			call_deferred("_launch_match_scene", "tournament_3v3")
 
 
 func _start_mp_draft_pause(title: String, luck_bonus: float = 0.0) -> void:
@@ -665,6 +733,8 @@ func _on_item_chosen(item: Dictionary) -> void:
 		if in_live_steam_match:
 			if overlay != null and overlay.visible:
 				overlay.hide_draft()
+			if hook_engine != null:
+				hook_engine._round_lock = false
 			_show_toast("Next set starting (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		else:
 			_launch_match_scene(m)

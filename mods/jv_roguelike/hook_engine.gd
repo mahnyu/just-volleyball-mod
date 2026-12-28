@@ -53,6 +53,7 @@ var _just_bounced := false
 var _prev_strike_vel := Vector3.ZERO
 var _prev_strike_hitter: Node
 var _second_wind_active := false
+var _serve_in_flight := false
 var _repulse_armed := false
 var _repulse_side := 1
 var _peer_armed: Dictionary = {}      ## peer_key -> armed active id ("railgun", "knuckle_chaos")
@@ -248,6 +249,7 @@ func _reset_match_state() -> void:
 	_active_armed = ""
 	_active_timer = 0.0
 	_second_wind_active = false
+	_serve_in_flight = false
 	_repulse_armed = false
 	_ghost_touch_used = false
 	_counter_charged = false
@@ -326,8 +328,17 @@ func _tick_passives(_delta: float) -> void:
 	var rally_crosses := cross_seq - _fever_base_cross
 
 	if has_heavy and not _zero_g_pending:
+		var is_serve_phase: bool = bool(ball_node.get("serve_held")) or _serve_in_flight
+		if not is_serve_phase:
+			for ap in _all_players():
+				if is_instance_valid(ap) and bool(ap.get("serving")):
+					is_serve_phase = true
+					break
 		var cur_dg = ball_node.get("dive_g")
-		if cur_dg != null and float(cur_dg) < _default_dive_g * 1.29:
+		if is_serve_phase:
+			if cur_dg != null and is_equal_approx(float(cur_dg), _default_dive_g * 1.30):
+				ball_node.set("dive_g", _default_dive_g)
+		elif cur_dg != null and float(cur_dg) < _default_dive_g * 1.29:
 			ball_node.set("dive_g", _default_dive_g * 1.30)
 
 	if has_fever and rally_crosses >= 4 and not _rally_fever_on:
@@ -488,9 +499,12 @@ func _handle_strike(seq: int) -> void:
 	var hitter_side = hitter.get("team_side") if hitter != null else null
 	var is_me: bool = hitter != null and hitter == local_player
 	var log_vel = ball_node.get("vel")
-	_log_line("strike seq=%d hit_by=%s hitter_side=%s my_side=%d touches=%s is_me=%s vel=%s%s armed=%s" % [
+	var log_kind = ball_node.get("last_hit_kind")
+	var log_block = hitter.get("block_lane") if hitter != null else null
+	_log_line("strike seq=%d hit_by=%s hitter_side=%s my_side=%d touches=%s is_me=%s kind=%s block_lane=%s vel=%s%s armed=%s" % [
 		seq, str(hitter.name) if hitter != null else "null", str(hitter_side), my_side,
-		str(hitter.get("team_touches")) if hitter != null else "?", str(is_me), str(log_vel),
+		str(hitter.get("team_touches")) if hitter != null else "?", str(is_me),
+		str(log_kind), str(log_block), str(log_vel),
 		" (guessed nearest)" if guessed else "", _active_armed])
 	if not _has_ball_authority():
 		return
@@ -551,13 +565,39 @@ func _handle_strike(seq: int) -> void:
 	var fx_strength := 0.0
 	var countered := false
 
-	# Touch-based charge scaled uniquely per active's cost (no passive timer CDs).
+	var is_serving: bool = bool(hitter.get("serving"))
+	var xz_spd: float = Vector2(vel.x, vel.z).length()
+	# Never mutate, charge, or consume armed actives/buffs on a serve toss!
+	if is_serving and vel.y > 2.5 and xz_spd < 6.0:
+		_serve_in_flight = true
+		_log_line("strike seq=%d skipped (serve toss)" % seq)
+		return
+	var is_block := false
+	if not is_serving and int(hitter_side) == my_side:
+		var kind_str := str(ball_node.get("last_hit_kind")).to_lower() if ball_node.get("last_hit_kind") != null else ""
+		var bl_val = hitter.get("block_lane")
+		var near_net := false
+		if ball_node is Node3D:
+			var bp := (ball_node as Node3D).global_position
+			near_net = (absf(bp.z) <= 1.8 and bp.y >= 1.8)
+		var opp_prev := (_prev_strike_hitter != null and is_instance_valid(_prev_strike_hitter) and _prev_strike_hitter.get("team_side") != null and int(_prev_strike_hitter.get("team_side")) != int(hitter_side))
+		if kind_str.contains("block"):
+			is_block = true
+		elif touches == 0 and near_net and (opp_prev or (bl_val != null and str(bl_val) != "" and str(bl_val) != "0" and str(bl_val) != "false")):
+			is_block = true
+
+	# Touch/block-based charge scaled sharply by active strength (no passive timer CDs).
 	var cd_rate: float = 10.0 / float(run_state.active_cooldown())
 	if run_state.has_item("quick_draw"):
 		cd_rate *= 1.25
 	if run_state.has_item("underdog") and _last_you >= 0 and _last_opp >= 0 and (_last_opp - _last_you) >= 2:
 		cd_rate *= 1.30
-	run_state.add_charge((22.0 if is_me else 11.0) * cd_rate)
+	var base_gain: float = (14.0 if is_me else 7.0) if is_block else (10.0 if is_me else 5.0)
+	var charge_gain: float = base_gain * cd_rate
+	run_state.add_charge(charge_gain)
+	if is_block:
+		notes.append("BLOCK +%d%%" % int(roundf(charge_gain)))
+		chips.append(["BLOCK +%d%%" % int(roundf(charge_gain)), Color(0.35, 0.85, 1.0)])
 
 	# Track libero link passer
 	if touches == 1:
@@ -571,13 +611,8 @@ func _handle_strike(seq: int) -> void:
 		notes.append("DOUBLE IMPACT x1.25")
 		chips.append(["DOUBLE IMPACT x1.25", Color(0.25, 0.85, 1.0)])
 
-	var is_serving: bool = bool(hitter.get("serving"))
-	var xz_spd: float = Vector2(vel.x, vel.z).length()
-	# Never mutate or consume armed actives/buffs on a serve toss!
-	if is_serving and vel.y > 2.5 and xz_spd < 6.0:
-		_log_line("strike seq=%d skipped (serve toss)" % seq)
-		return
 	var is_serve_hit: bool = is_serving and xz_spd >= 6.0 and vel.y < 2.5
+	_serve_in_flight = is_serve_hit
 	var is_local_team: bool = (int(hitter_side) == my_side)
 	var is_attack: bool = (touches >= 2 and vel.y < 1.5) or is_serve_hit
 	# Item: Counter-Punch (1st-touch dig charges next attack x1.30 + hitstop)
@@ -623,10 +658,11 @@ func _handle_strike(seq: int) -> void:
 		notes.append("BFFs x1.40")
 		chips.append(["BFFs x1.40", Color(0.55, 0.95, 0.60)])
 
-	# Item: Iron Hands (+12% [Q] charge on 1st-touch dig)
+	# Item: Iron Hands (bonus [Q] charge on 1st-touch dig, scaled by active cost)
 	if is_local_team and touches == 1 and dig_w > 0.1 and _has_passive_for(hitter, "iron_hands"):
-		run_state.add_charge(12.0)
-		chips.append(["IRON HANDS +12%", Color(0.45, 0.90, 1.0)])
+		var ih_gain: float = 10.0 * cd_rate
+		run_state.add_charge(ih_gain)
+		chips.append(["IRON HANDS +%d%%" % int(roundf(ih_gain)), Color(0.45, 0.90, 1.0)])
 
 	# Item: Ace Hunter (real serves gain +20% power & 1.25x dive_g; capped by 1.25x serve limit)
 	if is_serve_hit and _has_passive_for(hitter, "ace_hunter"):
@@ -970,6 +1006,7 @@ func _tick_magnet_hands(delta: float) -> void:
 
 func _on_ball_bounced(_a = null, _b = null) -> void:
 	_just_bounced = true
+	_serve_in_flight = false
 	_zero_g_pending = false
 	_zero_g_timer = 0.0
 	_knuckle_timer = 0.0
@@ -1296,6 +1333,7 @@ func _poll_scores() -> void:
 		if prev_you >= 0 and prev_opp >= 0:
 			emit_signal("score_changed", you, opp)
 			_ghost_touch_used = false
+			_serve_in_flight = false
 			# Always reset Rally Fever after every point (cross_seq is monotonic across the match).
 			if _rally_fever_on:
 				ball_state_changed.emit("rally_end")
@@ -1309,10 +1347,10 @@ func _poll_scores() -> void:
 					pt_rate *= 1.25
 				if run_state.has_item("underdog") and (_last_opp - _last_you) >= 2:
 					pt_rate *= 1.30
-				run_state.add_charge(35.0 * pt_rate)
+				run_state.add_charge(15.0 * pt_rate)
 				_win_streak = mini(_win_streak + 1, 3)
 				if run_state.has_item("adrenaline"):
-					run_state.add_charge(12.0)
+					run_state.add_charge(10.0 * pt_rate)
 					_adrenaline_timer = 3.5
 				_second_wind_active = false
 			elif opp > prev_opp and run_state != null:
