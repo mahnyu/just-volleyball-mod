@@ -81,7 +81,7 @@ func _process(_delta: float) -> void:
 
 func _signature() -> String:
 	var ids := ",".join(PackedStringArray(run_state.owned_ids.map(func(x): return str(x))))
-	return "%s|%s|%s" % [ids, run_state.current_style, run_state.active_ability_id]
+	return "%s|%s|%s|%s" % [ids, run_state.current_style, run_state.active_ability_id, str(run_state.tag_counts())]
 
 
 func _lbl(text: String, size: int, color: Color, bold: bool = true, wrap: bool = false) -> Label:
@@ -143,22 +143,47 @@ func _item_card(item: Dictionary, counts: Dictionary, tag_row: bool = true) -> P
 	return card
 
 
+func _synergy_row(tag: String, n: int) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_l := _lbl("#" + tag.to_lower(), 13, UiTheme.CHARCOAL)
+	name_l.custom_minimum_size = Vector2(90, 0)
+	r.add_child(name_l)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(0, 14)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.max_value = 3.0
+	bar.value = mini(n, 3)
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", UiTheme._box(UiTheme.LAVENDER, Color(0, 0, 0, 0), 0, 999, 0))
+	bar.add_theme_stylebox_override("fill", UiTheme._box(UiTheme.MINT if n >= 3 else UiTheme.BLUE, Color(0, 0, 0, 0), 0, 999, 0))
+	r.add_child(bar)
+	var cnt := _lbl("%d/3" % mini(n, 3), 12, UiTheme.CHARCOAL, n >= 3)
+	cnt.custom_minimum_size = Vector2(34, 0)
+	r.add_child(cnt)
+	return r
+
+
 func _rebuild() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
 	var counts: Dictionary = run_state.tag_counts()
 
-	_list.add_child(_section("style & synergy"))
-	var style_pill := _lbl(str(run_state.current_style).to_lower(), 13, UiTheme.WHITE)
+	_list.add_child(_section("class"))
+	var style_pill := _lbl(str(run_state.current_style).to_lower(), 15, UiTheme.WHITE)
 	style_pill.add_theme_stylebox_override("normal", UiTheme.make_pill_box(UiTheme.BLUE, true))
 	var sr := HBoxContainer.new()
 	sr.add_child(style_pill)
 	_list.add_child(sr)
+	_list.add_child(_section("synergy progress"))
 	if counts.is_empty():
 		_list.add_child(_lbl("no tags yet", 12, UiTheme.MUTED, false))
-	else:
-		_list.add_child(_tag_pills(counts.keys(), counts))
+	for t in counts:
+		_list.add_child(_synergy_row(str(t), int(counts[t])))
 
 	_list.add_child(_section("active ability [q]"))
 	var active := {}
@@ -169,6 +194,9 @@ func _rebuild() -> void:
 	if active.is_empty():
 		active = {"name": run_state.active_ability_name, "tier": "Common", "desc": "", "tags": []}
 	_list.add_child(_item_card(active, counts, false))
+	var cd: float = run_state.active_cooldown()
+	var cd_txt := ("%ds cd" % int(cd)) if is_equal_approx(cd, floorf(cd)) else ("%.1fs cd" % cd)
+	_list.add_child(_lbl(cd_txt, 12, UiTheme.MUTED))
 
 	_list.add_child(_section("passives (%d)" % run_state.owned_items.size()))
 	if run_state.owned_items.is_empty():
