@@ -783,6 +783,9 @@ func _tick_magnet_hands(delta: float) -> void:
 		return
 	var bp: Vector3 = (ball_node as Node3D).global_position
 	var pp: Vector3 = (local_player as Node3D).global_position
+	var my_side := int(local_player.get("team_side")) if local_player.get("team_side") != null else 1
+	if not _is_ball_on_side(my_side):
+		return
 	var target: Vector3 = pp + Vector3(0, 1.5, 0)
 	var dist := bp.distance_to(target)
 	if dist > 0.4 and dist <= 5.0:
@@ -877,6 +880,13 @@ func _is_ball_live() -> bool:
 	return not bool(ball_node.get("frozen")) and not bool(ball_node.get("serve_held")) and not bool(ball_node.get("down"))
 
 
+func _is_ball_on_side(side: int) -> bool:
+	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
+		return false
+	var bz := (ball_node as Node3D).global_position.z
+	return bz >= -0.15 if side >= 0 else bz <= 0.15
+
+
 func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 	if actor == null or not is_instance_valid(actor):
 		actor = _find_local_player()
@@ -905,6 +915,8 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 		"tractor_pull":
 			if not _is_ball_live():
 				return "WAIT: Ball not in play"
+			if not _is_ball_on_side(aside):
+				return "WAIT: Ball is on opponent's side"
 			if actor is Node3D and is_instance_valid(actor) and ball_node is Node3D and is_instance_valid(ball_node):
 				var lp := actor as Node3D
 				var b := ball_node as Node3D
@@ -931,6 +943,8 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 		"time_freeze_set":
 			if not _is_ball_live():
 				return "WAIT: Ball not in play"
+			if not _is_ball_on_side(aside):
+				return "WAIT: Ball is on opponent's side"
 			Engine.time_scale = 0.45
 			_slowmo_timer = 0.9
 			_zero_g_pending = true
@@ -1020,15 +1034,25 @@ func _trigger_minus_tempo(requester: Node = null) -> String:
 		return "MINUS TEMPO (no CPU teammate)"
 	if not _is_ball_live():
 		return "WAIT: Ball not in play"
+	if not _is_ball_on_side(req_side):
+		return "WAIT: Ball is on opponent's side"
 	var bp := (ball_node as Node3D).global_position
 	var mp := (best_bot as Node3D).global_position
 	var side := int(best_bot.get("team_side")) if best_bot.get("team_side") != null else 1
-	var target := Vector3(mp.x, 2.6, mp.z - 0.35 * side)
+	# Aim slightly in front of the hitter, strictly inbounds near the net, at real hitting height.
+	var tx := clampf(mp.x, -4.0, 4.0)
+	var tz := clampf(mp.z - 0.35 * side, 0.9, 3.0) if side >= 0 else clampf(mp.z - 0.35 * side, -3.0, -0.9)
+	var target := Vector3(tx, 2.9, tz)
 	var delta_p := target - bp
 	var horiz := Vector2(delta_p.x, delta_p.z)
-	var speed := clampf(horiz.length() * 2.8, 5.5, 16.0)
-	var set_xz := (horiz.normalized() * speed) if horiz.length() > 0.2 else Vector2.ZERO
-	var set_vel := Vector3(set_xz.x, clampf(4.6 + horiz.length() * 0.25, 4.6, 6.8), set_xz.y)
+	var hdist := horiz.length()
+	# Solve flight time so the ball actually clears hitting height (real JV sets are vy ~8.7-10.4).
+	var flight_t := clampf(0.50 + hdist * 0.045, 0.50, 0.80)
+	var set_xz := (horiz / flight_t) if hdist > 0.15 else Vector2.ZERO
+	if set_xz.length() > 14.0:
+		set_xz = set_xz.normalized() * 14.0
+	var vy := clampf((target.y - bp.y) / flight_t + 0.5 * 16.0 * flight_t, 8.2, 10.5)
+	var set_vel := Vector3(set_xz.x, vy, set_xz.y)
 	ball_node.set("vel", set_vel)
 	best_bot.set("stamina_unlimited", true)
 	best_bot.set("stamina", 100.0)
@@ -1036,7 +1060,7 @@ func _trigger_minus_tempo(requester: Node = null) -> String:
 	_minus_tempo_bot = best_bot
 	_minus_tempo_timer = 2.0
 	_minus_tempo_jumped = false
-	_log_line("MINUS TEMPO quick set -> %s vel=%s" % [str(best_bot.name), str(set_vel)])
+	_log_line("MINUS TEMPO quick set -> %s target=%s t=%.2f vel=%s" % [str(best_bot.name), str(target), flight_t, str(set_vel)])
 	return "MINUS TEMPO! -> %s" % str(best_bot.name)
 
 
@@ -1048,11 +1072,15 @@ func _tick_minus_tempo_bot() -> void:
 	if _minus_tempo_jumped or not (_minus_tempo_bot is CharacterBody3D):
 		return
 	var bot := _minus_tempo_bot as CharacterBody3D
-	var dist := bot.global_position.distance_to((ball_node as Node3D).global_position)
-	if dist <= 3.5:
-		bot.velocity.y = maxf(bot.velocity.y, 11.0)
+	var bp := (ball_node as Node3D).global_position
+	var hdist := Vector2(bp.x - bot.global_position.x, bp.z - bot.global_position.z).length()
+	var bvel = ball_node.get("vel")
+	var bvy: float = bvel.y if bvel is Vector3 else 0.0
+	# Wait until the ball is close and near/past apex at hitting height so the hitter doesn't jump under it.
+	if hdist <= 2.2 and bp.y >= 1.8 and bvy <= 4.0:
+		bot.velocity.y = maxf(bot.velocity.y, 8.6)
 		_minus_tempo_jumped = true
-		_log_line("MINUS TEMPO bot %s jumped (dist=%.2f vy=%.1f)" % [str(bot.name), dist, bot.velocity.y])
+		_log_line("MINUS TEMPO bot %s jumped (hdist=%.2f by=%.2f bvy=%.1f vy=%.1f)" % [str(bot.name), hdist, bp.y, bvy, bot.velocity.y])
 
 
 ## Host-side handler for a remote Steam client's [Q] active request (supports all 9 actives).
