@@ -534,8 +534,15 @@ func _handle_strike(seq: int) -> void:
 		notes.append("DOUBLE IMPACT x1.25")
 		chips.append(["DOUBLE IMPACT x1.25", Color(0.25, 0.85, 1.0)])
 
+	var is_serving: bool = bool(hitter.get("serving"))
+	var xz_spd: float = Vector2(vel.x, vel.z).length()
+	# Never mutate or consume armed actives/buffs on a serve toss!
+	if is_serving and vel.y > 2.5 and xz_spd < 6.0:
+		_log_line("strike seq=%d skipped (serve toss)" % seq)
+		return
+	var is_serve_hit: bool = is_serving and xz_spd >= 6.0 and vel.y < 2.5
 	var is_local_team: bool = (int(hitter_side) == my_side)
-	var is_attack: bool = (touches >= 2 and vel.y < 1.5) or (hitter.get("serving") == true)
+	var is_attack: bool = (touches >= 2 and vel.y < 1.5) or is_serve_hit
 	# Item: Counter-Punch (1st-touch dig charges next attack x1.30 + hitstop)
 	if is_local_team and touches == 1 and dig_w > 0.1 and _has_passive_for(hitter, "counter_punch"):
 		_counter_charged = true
@@ -692,7 +699,8 @@ func _handle_strike(seq: int) -> void:
 			fx_strength = 1.25
 
 	# Hard multiplier cap prevents runaway stacking across passives + active + style.
-	mult = minf(mult, MAX_STRIKE_MULT)
+	# Cap serves slightly tighter (1.25x) so calibrated serve arcs don't sail out past the baseline.
+	mult = minf(mult, 1.25 if is_serve_hit else MAX_STRIKE_MULT)
 
 	if absf(mult - 1.0) > 0.01:
 		var out_vel: Vector3 = vel * mult
