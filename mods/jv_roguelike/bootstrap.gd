@@ -2,7 +2,7 @@ extends Node
 ## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
 ## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
 
-const MOD_VERSION := "0.3.4"
+const MOD_VERSION := "0.3.5"
 const DUMP_TXT := "user://jv_inspector_dump.txt"
 const DUMP_JSON := "user://jv_inspector_dump.json"
 
@@ -665,11 +665,22 @@ func _on_item_chosen(item: Dictionary) -> void:
 
 func _on_steam_match_started() -> void:
 	if net_sync != null and net_sync.in_steam_lobby():
+		var already_armed := _in_active_run
 		run_state.mode = "pvp_rounds"
 		_in_active_run = true
 		_show_toast("Steam ROUNDS PvP active (%s)" % net_sync.role_label())
 		if vfx != null:
 			vfx.banner("rounds pvp · steam", "Rare")
+		# Friends who didn't click "rounds pvp" in the lobby still get their starting roll + passive draft!
+		if not already_armed and active_roller != null:
+			run_state.reset_run()
+			_losses_since_active_offer = 0
+			run_state.mode = "pvp_rounds"
+			var actives: Array = ItemDB.ITEMS.filter(func(x): return x.get("kind", "passive") == "active")
+			_roll_pending_mode = "pvp_rounds"
+			if not active_roller.start_roll(actives):
+				_roll_pending_mode = ""
+				_open_starting_passive_draft("pvp_rounds")
 
 
 func _on_remote_active_requested(peer_id: String, ability_id: String, actor_name: String = "") -> void:
