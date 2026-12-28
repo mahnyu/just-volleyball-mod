@@ -5,6 +5,7 @@ extends CanvasLayer
 signal rolled(item: Dictionary)
 
 const UiTheme = preload("ui_theme.gd")
+const ItemDB = preload("items.gd")
 
 const ROLL_TIME := 2.2
 const TICK_FAST := 0.05
@@ -132,7 +133,7 @@ func start_roll(actives: Array) -> bool:
 		var filtered: Array = _pool.filter(func(x): return str(x.get("id", "")) != _last_id)
 		if not filtered.is_empty():
 			pick_pool = filtered
-	_final = pick_pool[_rng.randi_range(0, pick_pool.size() - 1)]
+	_final = ItemDB.weighted_pick_one(pick_pool, 0.0, _rng)
 	_last_id = str(_final.get("id", ""))
 	_elapsed = 0.0
 	_next_tick = 0.0

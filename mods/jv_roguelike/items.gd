@@ -371,7 +371,23 @@ static func roll_passives(count: int, owned_ids: Array, luck_bonus: float = 0.0)
 	return picked
 
 
-## Roll a Pick-N draft guaranteed to contain 1 active (excluding current_active_id when possible)
+static func weighted_pick_one(pool: Array, luck_bonus: float = 0.0, rng: RandomNumberGenerator = null) -> Dictionary:
+	if pool.is_empty():
+		return {}
+	var rgen := rng if rng != null else _get_rng()
+	var total_w := 0.0
+	for it in pool:
+		total_w += tier_weight(str(it.get("tier", "Common")), luck_bonus)
+	var r := rgen.randf() * total_w
+	var acc := 0.0
+	for i in range(pool.size()):
+		acc += tier_weight(str(pool[i].get("tier", "Common")), luck_bonus)
+		if r <= acc:
+			return pool[i]
+	return pool[pool.size() - 1]
+
+
+## Roll a Pick-N draft guaranteed to contain 1 rarity-weighted active (excluding current_active_id when possible)
 ## and (count - 1) passives weighted by luck_bonus.
 static func roll_draft_with_active(count: int, owned_ids: Array, current_active_id: String = "", luck_bonus: float = 0.0) -> Array:
 	var picks: Array = roll_passives(maxi(0, count - 1), owned_ids, luck_bonus)
@@ -384,7 +400,6 @@ static func roll_draft_with_active(count: int, owned_ids: Array, current_active_
 			if item.get("kind", "passive") == "active":
 				actives.append(item)
 	if not actives.is_empty():
-		var rng := _get_rng()
-		picks.append(actives[rng.randi_range(0, actives.size() - 1)])
+		picks.append(weighted_pick_one(actives, luck_bonus))
 	_shuffle(picks)
 	return picks
