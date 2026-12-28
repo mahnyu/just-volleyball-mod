@@ -280,16 +280,6 @@ const ITEMS := [
 		"desc": "Next opponent shot gets slammed straight back down (x1.25 inverted Z, vy=-6.0). (14s cd)"
 	},
 	{
-		"id": "turbo_tempo",
-		"name": "Minus Tempo",
-		"kind": "active",
-		"tier": "Legendary",
-		"category": "Active [Q]",
-		"cooldown": 15.0,
-		"tags": ["Set", "Squad"],
-		"desc": "Slows time to 0.45x for everyone except the closest teammate hitter (moves normal speed, next spike x1.35). (15s cd)"
-	},
-	{
 		"id": "phantom_cross",
 		"name": "Phantom Cross",
 		"kind": "active",

@@ -1113,8 +1113,6 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 			elif akey != "":
 				_peer_armed[akey] = "knuckle_chaos"
 			return "KNUCKLE CHAOS armed for next hit!"
-		"turbo_tempo":
-			return _trigger_minus_tempo(actor)
 		"phantom_cross":
 			if is_local:
 				_active_armed = "phantom_cross"
