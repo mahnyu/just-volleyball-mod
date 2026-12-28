@@ -736,21 +736,6 @@ func _handle_strike(seq: int) -> void:
 		fx_label = "KNUCKLE CHAOS!"
 		fx_color = Color(0.85, 0.20, 1.0)
 		fx_strength = 1.1
-	elif armed_for_hitter == "quick_feint" and is_attack:
-		if is_me:
-			_active_armed = ""
-		else:
-			_peer_armed.erase(hitter_key)
-		vel = Vector3(vel.x * 0.42, maxf(vel.y, 2.2), vel.z * 0.42)
-		vel_dirty = true
-		ball_node.set("tip_drop", true)
-		ball_node.set("dive_g", _default_dive_g * 1.45)
-		active_applied = true
-		notes.append("QUICK FEINT!")
-		state = "meteor"
-		fx_label = "FEINT!"
-		fx_color = Color(0.55, 0.95, 0.65)
-		fx_strength = 0.85
 	elif armed_for_hitter == "phantom_cross" and is_attack:
 		if is_me:
 			_active_armed = ""
@@ -1121,12 +1106,6 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 			return "KNUCKLE CHAOS armed for next hit!"
 		"turbo_tempo":
 			return _trigger_minus_tempo(actor)
-		"quick_feint":
-			if is_local:
-				_active_armed = "quick_feint"
-			elif akey != "":
-				_peer_armed[akey] = "quick_feint"
-			return "QUICK FEINT armed for next attack!"
 		"phantom_cross":
 			if is_local:
 				_active_armed = "phantom_cross"

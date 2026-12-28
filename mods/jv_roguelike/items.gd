@@ -290,16 +290,6 @@ const ITEMS := [
 		"desc": "Slows time to 0.45x for everyone except the closest teammate hitter (moves normal speed, next spike x1.35). (15s cd)"
 	},
 	{
-		"id": "quick_feint",
-		"name": "Quick Feint",
-		"kind": "active",
-		"tier": "Common",
-		"category": "Active [Q]",
-		"cooldown": 5.5,
-		"tags": ["Set", "Spike"],
-		"desc": "Arms next attack: softens it into a dead-stop tip drop right over the block. (5.5s cd)"
-	},
-	{
 		"id": "libero_roll",
 		"name": "Libero Roll",
 		"kind": "active",
