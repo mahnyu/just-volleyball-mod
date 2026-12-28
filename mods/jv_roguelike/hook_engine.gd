@@ -356,13 +356,16 @@ func _tick_passives(_delta: float) -> void:
 		elif run_state.current_style == "Sky King" and is_me:
 			p.set("jump_charge_cap", 1.25)
 
-		# Ghost Touch: auto-clear touch_barred once per rally for a miracle 4th-touch save
-		if has_ghost and not _ghost_touch_used and (bool(p.get("touch_barred")) or bool(p.get("touch_barred_self"))):
+		# Ghost Touch: once per rally, grant a miracle 4th touch by resetting team_touches 3 -> 2
+		# and clearing touch_barred flags so the game script doesn't immediately re-bar the team.
+		if has_ghost and not _ghost_touch_used and (bool(p.get("touch_barred")) or bool(p.get("touch_barred_self")) or int(p.get("team_touches")) >= 3):
 			_ghost_touch_used = true
 			for tp in _team_players:
 				if is_instance_valid(tp):
 					tp.set("touch_barred", false)
 					tp.set("touch_barred_self", false)
+					if int(tp.get("team_touches")) >= 3:
+						tp.set("team_touches", 2)
 			combo_popup.emit("GHOST TOUCH!", Color(0.55, 0.95, 1.0))
 			emit_signal("status_event", "GHOST TOUCH saved your illegal touch!")
 
@@ -1292,6 +1295,7 @@ func _poll_scores() -> void:
 		_last_opp = opp
 		if prev_you >= 0 and prev_opp >= 0:
 			emit_signal("score_changed", you, opp)
+			_ghost_touch_used = false
 			# Always reset Rally Fever after every point (cross_seq is monotonic across the match).
 			if _rally_fever_on:
 				ball_state_changed.emit("rally_end")
