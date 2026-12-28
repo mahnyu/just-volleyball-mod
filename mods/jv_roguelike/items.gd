@@ -290,16 +290,6 @@ const ITEMS := [
 		"desc": "Slows time to 0.45x for everyone except the closest teammate hitter (moves normal speed, next spike x1.35). (15s cd)"
 	},
 	{
-		"id": "libero_roll",
-		"name": "Libero Roll",
-		"kind": "active",
-		"tier": "Uncommon",
-		"category": "Active [Q]",
-		"cooldown": 7.0,
-		"tags": ["Defense"],
-		"desc": "Dive burst toward the ball's predicted landing on your side + full stamina refill. (7s cd)"
-	},
-	{
 		"id": "phantom_cross",
 		"name": "Phantom Cross",
 		"kind": "active",

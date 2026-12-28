@@ -1121,25 +1121,6 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 			elif akey != "":
 				_peer_armed[akey] = "phantom_cross"
 			return "PHANTOM CROSS armed for next attack!"
-		"libero_roll":
-			if actor is CharacterBody3D and is_instance_valid(actor):
-				var lr := actor as CharacterBody3D
-				lr.set("stamina", 100.0)
-				if ball_node is Node3D and is_instance_valid(ball_node):
-					var dest: Vector3 = (ball_node as Node3D).global_position
-					var pred_valid = ball_node.get("predicted_landing_valid")
-					var pred = ball_node.get("predicted_landing")
-					if pred_valid == true and pred is Vector3:
-						dest = pred
-					var cx := clampf(dest.x, -5.8, 5.8)
-					var cz := clampf(dest.z, 0.8, 10.5) if aside >= 0 else clampf(dest.z, -10.5, -0.8)
-					var to_d := Vector3(cx - lr.global_position.x, 0.0, cz - lr.global_position.z)
-					if to_d.length() > 0.2:
-						var burst := to_d.normalized() * clampf(to_d.length() * 3.0, 6.0, 14.0)
-						lr.velocity.x = burst.x
-						lr.velocity.z = burst.z
-				return "LIBERO ROLL!"
-			return "WAIT: LIBERO ROLL (no player)"
 		"brick_wall":
 			_repulse_armed = true
 			_repulse_side = aside

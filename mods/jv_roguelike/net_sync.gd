@@ -56,6 +56,13 @@ func _ensure_net() -> void:
 					team_props.append(pn)
 			if not team_props.is_empty():
 				print("[JVRL][NetSync] Net team/slot props: %s" % str(team_props))
+			var send_methods: Array = []
+			for mm in net_node.get_method_list():
+				var mn := str(mm.get("name", ""))
+				if mn.contains("send") or mn.contains("event") or mn.contains("packet") or mn.contains("rpc") or mn.contains("broadcast"):
+					send_methods.append(mn)
+			if not send_methods.is_empty():
+				print("[JVRL][NetSync] Net send/event methods: %s" % str(send_methods))
 
 
 func _on_match_started(_arg = null) -> void:

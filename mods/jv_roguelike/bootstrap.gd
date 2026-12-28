@@ -2,7 +2,7 @@ extends Node
 ## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
 ## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
 
-const MOD_VERSION := "0.3.5"
+const MOD_VERSION := "0.3.6"
 const DUMP_TXT := "user://jv_inspector_dump.txt"
 const DUMP_JSON := "user://jv_inspector_dump.json"
 
@@ -404,7 +404,7 @@ func _launch_match_scene(mode_id: String) -> String:
 	var is_pvp := (mode_id == "pvp_rounds")
 	var in_steam: bool = (is_pvp and net_sync != null and net_sync.in_steam_lobby())
 	var pts: int = run_state.target_points()
-	var sets_needed: int = 1 if is_training else (_sets_to_win_for_round(run_state.round_num) if mode_id == "tournament_3v3" else 1)
+	var sets_needed: int = 1 if is_training else (3 if is_pvp else _sets_to_win_for_round(run_state.round_num))
 
 	# Only set mode/format rules (3v3, target points, sets to win); preserve all of the
 	# user's own GameConfig/Net settings (difficulty, intro, camera, assists, audio, etc.).
@@ -660,7 +660,14 @@ func _on_item_chosen(item: Dictionary) -> void:
 		_mp_waiting_for_peer = false
 		_mp_draft_timer = 0.0
 		var m := _pending_launch_mode
-		_launch_match_scene(m)
+		var in_live_steam_match: bool = (in_steam and get_tree().current_scene != null and get_tree().current_scene.scene_file_path.ends_with("main.tscn"))
+		_pending_launch_mode = ""
+		if in_live_steam_match:
+			if overlay != null and overlay.visible:
+				overlay.hide_draft()
+			_show_toast("Next set starting (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+		else:
+			_launch_match_scene(m)
 
 
 func _on_steam_match_started() -> void:
