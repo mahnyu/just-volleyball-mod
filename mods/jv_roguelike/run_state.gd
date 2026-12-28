@@ -29,6 +29,14 @@ func add_charge(amount: float) -> void:
 	active_charge = minf(100.0, active_charge + amount)
 
 
+func active_cooldown() -> float:
+	return maxf(1.0, ItemDB.get_cooldown(active_ability_id))
+
+
+func remaining_cooldown() -> float:
+	return maxf(0.0, (1.0 - active_charge / 100.0) * active_cooldown())
+
+
 func toggle_mode() -> String:
 	mode = "pvp_rounds" if mode == "tournament_3v3" else "tournament_3v3"
 	return mode

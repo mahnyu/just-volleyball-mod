@@ -109,8 +109,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Godly",
 		"category": "Active [Q]",
+		"cooldown": 12.0,
 		"tags": ["Spike"],
-		"desc": "Next strike fires at x1.40 velocity (capped at 40 m/s) with heavy hitstop & crush."
+		"desc": "Next strike fires at x1.40 velocity (capped at 40 m/s) with heavy hitstop & crush. (12s cd)"
 	},
 	{
 		"id": "flash_step",
@@ -118,8 +119,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Rare",
 		"category": "Active [Q]",
+		"cooldown": 8.0,
 		"tags": ["Jump", "Defense"],
-		"desc": "Dashes to the ball's predicted landing on your side with an upward hop."
+		"desc": "Dashes to the ball's predicted landing on your side with an upward hop. (8s cd)"
 	},
 	{
 		"id": "tractor_pull",
@@ -127,8 +129,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Secret",
 		"category": "Active [Q]",
+		"cooldown": 9.0,
 		"tags": ["Defense"],
-		"desc": "Arms next touch: redirects your hit strictly inbounds to a clean front-center set."
+		"desc": "Arms next touch: redirects your hit strictly inbounds to a clean front-center set. (9s cd)"
 	},
 	{
 		"id": "time_freeze_set",
@@ -136,8 +139,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Legendary",
 		"category": "Active [Q]",
+		"cooldown": 11.0,
 		"tags": ["Set"],
-		"desc": "Arms next touch: slows time (0.45x) and floats the ball (0.25g) on contact for a hang-time set."
+		"desc": "Arms next touch: slows time (0.45x) and floats the ball (0.25g) on contact for a hang-time set. (11s cd)"
 	},
 	{
 		"id": "knuckle_chaos",
@@ -145,8 +149,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Godly",
 		"category": "Active [Q]",
+		"cooldown": 13.0,
 		"tags": ["Serve", "Spike"],
-		"desc": "Next hit becomes a float-serve knuckleball with strong oscillating curve."
+		"desc": "Next hit becomes a float-serve knuckleball with strong oscillating curve. (13s cd)"
 	},
 	{
 		"id": "boom_jump",
@@ -154,8 +159,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Rare",
 		"category": "Active [Q]",
+		"cooldown": 6.5,
 		"tags": ["Jump"],
-		"desc": "Instant massive vertical launch (vy=12.5) + 1.65x jump cap + apex hang."
+		"desc": "Instant massive vertical launch (vy=12.5) + 1.65x jump cap + apex hang. (6.5s cd)"
 	},
 	{
 		"id": "sky_walk",
@@ -163,8 +169,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Rare",
 		"category": "Active [Q]",
+		"cooldown": 5.0,
 		"tags": ["Jump"],
-		"desc": "Mid-air double-jump boost (vy=9.5) + forward burst to reach bad sets."
+		"desc": "Mid-air double-jump boost (vy=9.5) + forward burst to reach bad sets. (5s cd)"
 	},
 	{
 		"id": "brick_wall",
@@ -172,8 +179,9 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Legendary",
 		"category": "Active [Q]",
+		"cooldown": 14.0,
 		"tags": ["Block"],
-		"desc": "Next opponent shot gets slammed straight back down (x1.25 inverted Z, vy=-6.0)."
+		"desc": "Next opponent shot gets slammed straight back down (x1.25 inverted Z, vy=-6.0). (14s cd)"
 	},
 	{
 		"id": "turbo_tempo",
@@ -181,13 +189,21 @@ const ITEMS := [
 		"kind": "active",
 		"tier": "Legendary",
 		"category": "Active [Q]",
+		"cooldown": 15.0,
 		"tags": ["Set", "Squad"],
-		"desc": "Slows time to 0.45x for everyone except the closest teammate hitter (moves normal speed, next spike x1.35)."
+		"desc": "Slows time to 0.45x for everyone except the closest teammate hitter (moves normal speed, next spike x1.35). (15s cd)"
 	}
 ]
 
 
 static var _rng: RandomNumberGenerator = null
+
+
+static func get_cooldown(ability_id: String) -> float:
+	for item in ITEMS:
+		if item.get("id", "") == ability_id:
+			return float(item.get("cooldown", 10.0))
+	return 10.0
 
 
 static func _get_rng() -> RandomNumberGenerator:

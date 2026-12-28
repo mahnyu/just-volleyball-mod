@@ -116,8 +116,12 @@ func _process(delta: float) -> void:
 		if _active_timer <= 0.0:
 			_on_active_expired()
 
-	if run_state != null and run_state.mode == "training" and run_state.active_charge < 100.0:
-		run_state.active_charge = minf(100.0, run_state.active_charge + delta * 125.0)
+	if run_state != null and main_node != null and run_state.active_charge < 100.0:
+		if run_state.mode == "training":
+			run_state.active_charge = minf(100.0, run_state.active_charge + delta * 125.0)
+		else:
+			var real_cd := delta / maxf(Engine.time_scale, 0.05)
+			run_state.add_charge((100.0 / run_state.active_cooldown()) * real_cd)
 
 	if main_node == null or not is_instance_valid(main_node):
 		return
@@ -520,8 +524,8 @@ func _handle_strike(seq: int) -> void:
 	var fx_strength := 0.0
 	var countered := false
 
-	# Charge Active Ability meter on every clean team touch
-	run_state.add_charge(14.0 if is_me else 7.0)
+	# Small bonus charge on clean team touches (main recharge comes from each active's unique CD)
+	run_state.add_charge(8.0 if is_me else 4.0)
 
 	# Track libero link passer
 	if touches == 1:
@@ -1185,7 +1189,7 @@ func _poll_scores() -> void:
 			if ball_node != null and is_instance_valid(ball_node) and ball_node.get("cross_seq") != null:
 				_fever_base_cross = int(ball_node.get("cross_seq"))
 			if you > prev_you and run_state != null:
-				run_state.add_charge(25.0)
+				run_state.add_charge(15.0)
 				_second_wind_active = false
 			elif opp > prev_opp and run_state != null:
 				_second_wind_active = run_state.has_item("second_wind")
