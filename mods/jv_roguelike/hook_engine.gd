@@ -33,6 +33,7 @@ var _last_passer_is_bot := false
 var _active_armed := ""
 var _active_timer := 0.0
 var _rally_fever_on := false
+var _fever_base_cross := 0
 var _round_lock := false
 var _scan_timer := 0.0
 var _default_dive_g := 1.0
@@ -214,6 +215,7 @@ func _reset_match_state() -> void:
 	_round_lock = false
 	_powered_strength = 0.0
 	_rally_fever_on = false
+	_fever_base_cross = 0
 	_active_armed = ""
 	_active_timer = 0.0
 	_second_wind_active = false
@@ -290,17 +292,20 @@ func _tick_passives(_delta: float) -> void:
 	var has_heavy: bool = run_state.has_item("heavy_ball")
 	var has_clutch: bool = run_state.has_item("clutch_gene") and _last_you >= 0 and _last_opp >= 0 and _last_you < _last_opp
 	var cross_seq := int(ball_node.get("cross_seq")) if ball_node.get("cross_seq") != null else 0
+	if cross_seq < _fever_base_cross:
+		_fever_base_cross = cross_seq
+	var rally_crosses := cross_seq - _fever_base_cross
 
 	if has_heavy and not _zero_g_pending:
 		var cur_dg = ball_node.get("dive_g")
 		if cur_dg != null and float(cur_dg) < _default_dive_g * 1.29:
 			ball_node.set("dive_g", _default_dive_g * 1.30)
 
-	if has_fever and cross_seq >= 4 and not _rally_fever_on:
+	if has_fever and rally_crosses >= 4 and not _rally_fever_on:
 		_rally_fever_on = true
 		emit_signal("status_event", "RALLY FEVER! (4+ crosses: max jump, stamina & +20% ball pace)")
 		ball_state_changed.emit("rally_fever")
-	elif cross_seq == 0 and _rally_fever_on:
+	elif rally_crosses == 0 and _rally_fever_on:
 		_rally_fever_on = false
 		ball_state_changed.emit("rally_end")
 		_restore_buffs()
@@ -311,12 +316,13 @@ func _tick_passives(_delta: float) -> void:
 		var is_bot := bool(p.get("is_bot"))
 		var is_me: bool = (p == local_player)
 
-		# Stamina & jump cap buffs
+		# Stamina & jump cap buffs (never raise jump_charge_cap on bots — breaks stock AI timing)
 		if _rally_fever_on or (has_bffs and is_bot) or _second_wind_active:
 			p.set("stamina_unlimited", true)
 			p.set("stamina", 100.0)
-			p.set("jump_charge_cap", 1.35)
-		elif has_clutch:
+			if not is_bot:
+				p.set("jump_charge_cap", 1.35)
+		elif has_clutch and not is_bot:
 			p.set("jump_charge_cap", 1.35)
 		elif run_state.current_style == "Sky King" and is_me:
 			p.set("jump_charge_cap", 1.25)
@@ -529,12 +535,13 @@ func _handle_strike(seq: int) -> void:
 		chips.append(["DOUBLE IMPACT x1.25", Color(0.25, 0.85, 1.0)])
 
 	var is_local_team: bool = (int(hitter_side) == my_side)
+	var is_attack: bool = (touches >= 2 and vel.y < 1.5) or (hitter.get("serving") == true)
 	# Item: Counter-Punch (1st-touch dig charges next attack x1.30 + hitstop)
 	if is_local_team and touches == 1 and dig_w > 0.1 and _has_passive_for(hitter, "counter_punch"):
 		_counter_charged = true
 		notes.append("Counter-Punch charged!")
 		chips.append(["COUNTER READY", Color(0.45, 0.95, 0.80)])
-	if is_local_team and _counter_charged and (touches >= 2 or vel.y < 1.5):
+	if is_local_team and _counter_charged and is_attack:
 		_counter_charged = false
 		mult *= 1.30
 		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.08))
@@ -544,49 +551,49 @@ func _handle_strike(seq: int) -> void:
 
 	var vel_dirty := false
 
-	# Item: Clutch Gene (trailing in score — local team only)
-	if is_local_team and run_state.has_item("clutch_gene") and _last_you >= 0 and _last_opp >= 0 and _last_you < _last_opp:
+	# Item: Clutch Gene (trailing in score — local team attacks only, never blasts sets/passes)
+	if is_local_team and is_attack and run_state.has_item("clutch_gene") and _last_you >= 0 and _last_opp >= 0 and _last_you < _last_opp:
 		mult *= 1.22
 		chips.append(["CLUTCH x1.22", Color(1.0, 0.40, 0.55)])
 
-	# Item: Second Wind (rally after losing a point — local team only)
-	if is_local_team and _second_wind_active:
+	# Item: Second Wind (rally after losing a point — local team attacks only)
+	if is_local_team and is_attack and _second_wind_active:
 		mult *= 1.15
 		chips.append(["SECOND WIND x1.15", Color(0.45, 0.95, 0.80)])
 
-	# Item: Spin Doctor (clean lateral curve on serves & attacks)
-	if _has_passive_for(hitter, "curve_master") and (touches >= 2 or hitter.get("serving") == true):
+	# Item: Spin Doctor (clean lateral curve on serves & attacks only)
+	if _has_passive_for(hitter, "curve_master") and is_attack:
 		var cdir := -1.0 if vel.x >= 0.0 else 1.0
 		ball_node.set("curve", cdir * 2.6)
 		notes.append("SPIN DOCTOR")
 
-	# Item: Rally Fever pace boost (while active — local team only)
-	if is_local_team and _rally_fever_on:
+	# Item: Rally Fever pace boost (while active — local team attacks only)
+	if is_local_team and is_attack and _rally_fever_on:
 		mult *= 1.20
 		notes.append("FEVER x1.20")
 		chips.append(["FEVER x1.20", Color(1.0, 0.84, 0.20)])
 
 	# Item: BFFs! strong teammate attack power boost (local bots, attacks only — never blast passes/sets!)
-	if is_local_team and is_bot and run_state.has_item("bffs") and touches >= 2 and vel.y < 1.5:
+	if is_local_team and is_bot and is_attack and run_state.has_item("bffs"):
 		mult *= 1.40
 		notes.append("BFFs x1.40")
 		chips.append(["BFFs x1.40", Color(0.55, 0.95, 0.60)])
 
-	# Active: Minus Tempo primed CPU teammate finishes the quick set hard!
-	if _minus_tempo_bot != null and hitter == _minus_tempo_bot and _minus_tempo_timer > 0.0:
+	# Active: Minus Tempo team surge — next real attack from you OR a CPU teammate slams x1.35!
+	if is_local_team and is_attack and _minus_tempo_timer > 0.0:
 		_minus_tempo_bot = null
 		_minus_tempo_timer = 0.0
 		_minus_tempo_jumped = false
-		mult *= 1.32
+		mult *= 1.35
 		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.10))
-		notes.append("MINUS TEMPO FINISH x1.32!")
-		chips.append(["MINUS TEMPO x1.32", Color(1.0, 0.82, 0.22)])
+		notes.append("MINUS TEMPO FINISH x1.35!")
+		chips.append(["MINUS TEMPO x1.35", Color(1.0, 0.82, 0.22)])
 		fx_label = "MINUS TEMPO!"
 		fx_color = Color(1.0, 0.82, 0.22)
 		fx_strength = 1.25
 
-	# Style bonus
-	if is_me and run_state.current_style == "Sky King":
+	# Style bonus (attacks only so passes/sets stay clean)
+	if is_me and is_attack and run_state.current_style == "Sky King":
 		mult *= 1.18
 	elif is_me and run_state.current_style == "Server Specialist" and hitter.get("serving") == true:
 		mult *= 1.28
@@ -629,6 +636,47 @@ func _handle_strike(seq: int) -> void:
 		fx_label = "KNUCKLE CHAOS!"
 		fx_color = Color(0.85, 0.20, 1.0)
 		fx_strength = 1.1
+	elif armed_for_hitter == "tractor_pull":
+		# Touch-triggered rescue set: redirects the touched ball strictly inbounds to front-center.
+		if is_me:
+			_active_armed = ""
+		else:
+			_peer_armed.erase(hitter_key)
+		if ball_node is Node3D:
+			var bp: Vector3 = (ball_node as Node3D).global_position
+			var hs := int(hitter_side) if hitter_side != null else my_side
+			var tx := clampf(bp.x * 0.35, -3.2, 3.2)
+			var tz := 1.8 if hs >= 0 else -1.8
+			var horiz := Vector2(tx - bp.x, tz - bp.z)
+			var dist := horiz.length()
+			var pull_xz := (horiz.normalized() * clampf(dist * 1.8, 1.5, 9.0)) if dist > 0.2 else Vector2.ZERO
+			vel = Vector3(pull_xz.x, clampf(vel.y, 7.2, 9.2), pull_xz.y)
+			vel_dirty = true
+			active_applied = true
+			notes.append("TRACTOR PULL!")
+			state = "normal"
+			fx_label = "TRACTOR PULL!"
+			fx_color = Color(0.25, 0.85, 1.0)
+			fx_strength = 0.9
+	elif armed_for_hitter == "time_freeze_set":
+		# Touch-triggered hang-time set: triggers slowmo + low gravity on actual contact!
+		if is_me:
+			_active_armed = ""
+		else:
+			_peer_armed.erase(hitter_key)
+		Engine.time_scale = 0.45
+		_slowmo_timer = 0.9
+		_zero_g_pending = true
+		_zero_g_timer = 3.0
+		ball_node.set("dive_g", 0.25)
+		vel = Vector3(vel.x * 0.25, maxf(vel.y, 4.2), vel.z * 0.25)
+		vel_dirty = true
+		active_applied = true
+		notes.append("TIME-FREEZE SET!")
+		state = "zero_g"
+		fx_label = "TIME-FREEZE!"
+		fx_color = Color(0.55, 0.85, 1.0)
+		fx_strength = 1.0
 
 	# Item: Slam Dunk (steep kill angle that still clears the net)
 	var slam: bool = _has_passive_for(hitter, "slam_dunk") and vel.y < 1.5 and touches >= 2
@@ -814,6 +862,8 @@ func _on_ball_bounced(_a = null, _b = null) -> void:
 		_rally_fever_on = false
 		_restore_buffs()
 	_rally_fever_on = false
+	if ball_node != null and is_instance_valid(ball_node) and ball_node.get("cross_seq") != null:
+		_fever_base_cross = int(ball_node.get("cross_seq"))
 	_last_passer_is_bot = false
 
 
@@ -913,50 +963,17 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 				return "FLASH STEP!"
 			return "FLASH STEP (no match)"
 		"tractor_pull":
-			if not _is_ball_live():
-				return "WAIT: Ball not in play"
-			if not _is_ball_on_side(aside):
-				return "WAIT: Ball is on opponent's side"
-			if actor is Node3D and is_instance_valid(actor) and ball_node is Node3D and is_instance_valid(ball_node):
-				var lp := actor as Node3D
-				var b := ball_node as Node3D
-				# Clamp target strictly inbounds on the actor's own half so standing outside can't yank balls out.
-				var tx := clampf(lp.global_position.x, -4.2, 4.2)
-				var tz := clampf(lp.global_position.z, 0.8, 8.6) if aside >= 0 else clampf(lp.global_position.z, -8.6, -0.8)
-				var target := Vector3(tx, lp.global_position.y + 1.8, tz)
-				var before_vel = ball_node.get("vel")
-				var delta_pos := target - b.global_position
-				var horiz := Vector2(delta_pos.x, delta_pos.z)
-				var dist := horiz.length()
-				var pull_xz := Vector2.ZERO
-				if dist > 0.25:
-					var speed := clampf(dist * 2.4, 5.0, 16.0)
-					pull_xz = horiz.normalized() * speed
-				var vy := clampf(4.8 + dist * 0.45, 5.0, 8.8)
-				var pull_vel := Vector3(pull_xz.x, vy, pull_xz.y)
-				ball_node.set("vel", pull_vel)
-				_just_bounced = false
-				_log_line("TRACTOR PULL b=%s -> inbounds=%s (player=%s dist=%.2f) vel %s -> %s" % [
-					str(b.global_position), str(target), str(lp.global_position), dist, str(before_vel), str(pull_vel)])
-				return "TRACTOR PULL!"
-			return "WAIT: TRACTOR PULL (no ball)"
+			if is_local:
+				_active_armed = "tractor_pull"
+			elif akey != "":
+				_peer_armed[akey] = "tractor_pull"
+			return "TRACTOR PULL armed for next touch!"
 		"time_freeze_set":
-			if not _is_ball_live():
-				return "WAIT: Ball not in play"
-			if not _is_ball_on_side(aside):
-				return "WAIT: Ball is on opponent's side"
-			Engine.time_scale = 0.45
-			_slowmo_timer = 0.9
-			_zero_g_pending = true
-			_zero_g_timer = 3.0
-			if ball_node != null and is_instance_valid(ball_node):
-				ball_node.set("dive_g", 0.25)
-				var v = ball_node.get("vel")
-				if v is Vector3:
-					ball_node.set("vel", Vector3(v.x * 0.25, maxf(v.y, 4.2), v.z * 0.25))
-			ball_state_changed.emit("zero_g")
-			_log_line("TIME-FREEZE SET time_scale=0.45 dive_g=0.25")
-			return "TIME-FREEZE SET!"
+			if is_local:
+				_active_armed = "time_freeze_set"
+			elif akey != "":
+				_peer_armed[akey] = "time_freeze_set"
+			return "TIME-FREEZE SET armed for next touch!"
 		"railgun":
 			if is_local:
 				_active_armed = "railgun"
@@ -1014,73 +1031,31 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 
 func _trigger_minus_tempo(requester: Node = null) -> String:
 	_refresh_team_players()
-	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
-		return "MINUS TEMPO (no ball)"
 	var req := requester if requester != null and is_instance_valid(requester) else local_player
 	var req_side := int(req.get("team_side")) if req != null and req.get("team_side") != null else 1
-	var best_bot: Node = null
-	var best_z := INF
+	# Never hijack ball.vel away from the AI — activate a 4s Team Tempo Surge instead:
+	# instant stamina for your whole squad + next real attack/spike (yours OR a bot's) slams x1.35!
+	var buffed := 0
 	for p in _all_players():
-		if not is_instance_valid(p) or p == req or not bool(p.get("is_bot")):
+		if not is_instance_valid(p):
 			continue
 		if int(p.get("team_side")) != req_side:
 			continue
-		if p is Node3D:
-			var d := absf((p as Node3D).global_position.z)
-			if d < best_z:
-				best_z = d
-				best_bot = p
-	if best_bot == null:
-		return "MINUS TEMPO (no CPU teammate)"
-	if not _is_ball_live():
-		return "WAIT: Ball not in play"
-	if not _is_ball_on_side(req_side):
-		return "WAIT: Ball is on opponent's side"
-	var bp := (ball_node as Node3D).global_position
-	var mp := (best_bot as Node3D).global_position
-	var side := int(best_bot.get("team_side")) if best_bot.get("team_side") != null else 1
-	# Aim slightly in front of the hitter, strictly inbounds near the net, at real hitting height.
-	var tx := clampf(mp.x, -4.0, 4.0)
-	var tz := clampf(mp.z - 0.35 * side, 0.9, 3.0) if side >= 0 else clampf(mp.z - 0.35 * side, -3.0, -0.9)
-	var target := Vector3(tx, 2.9, tz)
-	var delta_p := target - bp
-	var horiz := Vector2(delta_p.x, delta_p.z)
-	var hdist := horiz.length()
-	# Solve flight time so the ball actually clears hitting height (real JV sets are vy ~8.7-10.4).
-	var flight_t := clampf(0.50 + hdist * 0.045, 0.50, 0.80)
-	var set_xz := (horiz / flight_t) if hdist > 0.15 else Vector2.ZERO
-	if set_xz.length() > 14.0:
-		set_xz = set_xz.normalized() * 14.0
-	var vy := clampf((target.y - bp.y) / flight_t + 0.5 * 16.0 * flight_t, 8.2, 10.5)
-	var set_vel := Vector3(set_xz.x, vy, set_xz.y)
-	ball_node.set("vel", set_vel)
-	best_bot.set("stamina_unlimited", true)
-	best_bot.set("stamina", 100.0)
-	best_bot.set("jump_charge_cap", 1.65)
-	_minus_tempo_bot = best_bot
-	_minus_tempo_timer = 2.0
+		p.set("stamina_unlimited", true)
+		p.set("stamina", 100.0)
+		if p == req and not bool(p.get("is_bot")):
+			p.set("jump_charge_cap", maxf(float(p.get("jump_charge_cap")), 1.40))
+		buffed += 1
+	_minus_tempo_bot = null
+	_minus_tempo_timer = 4.0
 	_minus_tempo_jumped = false
-	_log_line("MINUS TEMPO quick set -> %s target=%s t=%.2f vel=%s" % [str(best_bot.name), str(target), flight_t, str(set_vel)])
-	return "MINUS TEMPO! -> %s" % str(best_bot.name)
+	_log_line("MINUS TEMPO surge active (4.0s, squad=%d) -> next team attack x1.35" % buffed)
+	return "MINUS TEMPO! Next spike x1.35"
 
 
 func _tick_minus_tempo_bot() -> void:
-	if _minus_tempo_bot == null or not is_instance_valid(_minus_tempo_bot):
-		return
-	if ball_node == null or not is_instance_valid(ball_node) or not (ball_node is Node3D):
-		return
-	if _minus_tempo_jumped or not (_minus_tempo_bot is CharacterBody3D):
-		return
-	var bot := _minus_tempo_bot as CharacterBody3D
-	var bp := (ball_node as Node3D).global_position
-	var hdist := Vector2(bp.x - bot.global_position.x, bp.z - bot.global_position.z).length()
-	var bvel = ball_node.get("vel")
-	var bvy: float = bvel.y if bvel is Vector3 else 0.0
-	# Wait until the ball is close and near/past apex at hitting height so the hitter doesn't jump under it.
-	if hdist <= 2.2 and bp.y >= 1.8 and bvy <= 4.0:
-		bot.velocity.y = maxf(bot.velocity.y, 8.6)
-		_minus_tempo_jumped = true
-		_log_line("MINUS TEMPO bot %s jumped (hdist=%.2f by=%.2f bvy=%.1f vy=%.1f)" % [str(bot.name), hdist, bp.y, bvy, bot.velocity.y])
+	# Legacy hook kept as a no-op: Minus Tempo no longer overrides bot velocity or ball trajectory.
+	pass
 
 
 ## Host-side handler for a remote Steam client's [Q] active request (supports all 9 actives).
@@ -1134,14 +1109,17 @@ func _restore_buffs() -> void:
 		if not is_instance_valid(p):
 			continue
 		var is_me: bool = (p == local_player)
-		var unlimited: bool = _rally_fever_on or (has_bffs and bool(p.get("is_bot")))
+		var is_bot: bool = bool(p.get("is_bot"))
+		var unlimited: bool = _rally_fever_on or (has_bffs and is_bot)
 		var cap := 1.0
-		if unlimited:
-			cap = 1.35
-		elif is_me and _active_armed == "boom_jump":
-			cap = 1.65
-		elif is_me and run_state != null and run_state.current_style == "Sky King":
-			cap = 1.25
+		# Never raise jump_charge_cap on CPU bots — it throws off stock AI timing under sets.
+		if not is_bot:
+			if unlimited:
+				cap = 1.35
+			elif is_me and _active_armed == "boom_jump":
+				cap = 1.65
+			elif is_me and run_state != null and run_state.current_style == "Sky King":
+				cap = 1.25
 		p.set("stamina_unlimited", unlimited)
 		p.set("jump_charge_cap", cap)
 
@@ -1167,6 +1145,13 @@ func _poll_scores() -> void:
 		_last_opp = opp
 		if prev_you >= 0 and prev_opp >= 0:
 			emit_signal("score_changed", you, opp)
+			# Always reset Rally Fever after every point (cross_seq is monotonic across the match).
+			if _rally_fever_on:
+				ball_state_changed.emit("rally_end")
+				_rally_fever_on = false
+				_restore_buffs()
+			if ball_node != null and is_instance_valid(ball_node) and ball_node.get("cross_seq") != null:
+				_fever_base_cross = int(ball_node.get("cross_seq"))
 			if you > prev_you and run_state != null:
 				run_state.add_charge(25.0)
 				_second_wind_active = false

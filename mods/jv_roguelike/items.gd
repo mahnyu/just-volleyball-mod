@@ -128,7 +128,7 @@ const ITEMS := [
 		"tier": "Secret",
 		"category": "Active [Q]",
 		"tags": ["Defense"],
-		"desc": "Pulls the ball right into your hands as a clean high pop-up."
+		"desc": "Arms next touch: redirects your hit strictly inbounds to a clean front-center set."
 	},
 	{
 		"id": "time_freeze_set",
@@ -137,7 +137,7 @@ const ITEMS := [
 		"tier": "Legendary",
 		"category": "Active [Q]",
 		"tags": ["Set"],
-		"desc": "Dips time_scale (0.45x) & sets ball gravity to 0.25x so it hangs right above you."
+		"desc": "Arms next touch: slows time (0.45x) and floats the ball (0.25g) on contact for a hang-time set."
 	},
 	{
 		"id": "knuckle_chaos",
@@ -182,7 +182,7 @@ const ITEMS := [
 		"tier": "Legendary",
 		"category": "Active [Q]",
 		"tags": ["Set", "Squad"],
-		"desc": "Whips a quick set to your nearest CPU teammate & primes them to jump and spike x1.32!"
+		"desc": "4s Team Tempo Surge: full stamina for your squad and your team's next real spike slams x1.35 with hitstop (never touches sets/passes)."
 	}
 ]
 
