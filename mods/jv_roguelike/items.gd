@@ -310,16 +310,6 @@ const ITEMS := [
 		"desc": "Dive burst toward the ball's predicted landing on your side + full stamina refill. (7s cd)"
 	},
 	{
-		"id": "sky_ace",
-		"name": "Sky Ace",
-		"kind": "active",
-		"tier": "Rare",
-		"category": "Active [Q]",
-		"cooldown": 10.0,
-		"tags": ["Serve"],
-		"desc": "Arms next real serve hit: sharp curve + 1.35x dive drop (skips toss, capped at 1.25x). (10s cd)"
-	},
-	{
 		"id": "phantom_cross",
 		"name": "Phantom Cross",
 		"kind": "active",

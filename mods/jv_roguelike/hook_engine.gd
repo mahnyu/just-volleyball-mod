@@ -751,21 +751,6 @@ func _handle_strike(seq: int) -> void:
 		fx_label = "FEINT!"
 		fx_color = Color(0.55, 0.95, 0.65)
 		fx_strength = 0.85
-	elif armed_for_hitter == "sky_ace" and is_serve_hit:
-		if is_me:
-			_active_armed = ""
-		else:
-			_peer_armed.erase(hitter_key)
-		mult *= 1.20
-		var sdir := -1.0 if vel.x >= 0.0 else 1.0
-		ball_node.set("curve", sdir * 4.2)
-		ball_node.set("dive_g", _default_dive_g * 1.35)
-		active_applied = true
-		notes.append("SKY ACE!")
-		state = "curve"
-		fx_label = "SKY ACE!"
-		fx_color = Color(0.35, 0.85, 1.0)
-		fx_strength = 1.15
 	elif armed_for_hitter == "phantom_cross" and is_attack:
 		if is_me:
 			_active_armed = ""
@@ -1142,12 +1127,6 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 			elif akey != "":
 				_peer_armed[akey] = "quick_feint"
 			return "QUICK FEINT armed for next attack!"
-		"sky_ace":
-			if is_local:
-				_active_armed = "sky_ace"
-			elif akey != "":
-				_peer_armed[akey] = "sky_ace"
-			return "SKY ACE armed for next serve!"
 		"phantom_cross":
 			if is_local:
 				_active_armed = "phantom_cross"
