@@ -182,7 +182,7 @@ const ITEMS := [
 		"tier": "Legendary",
 		"category": "Active [Q]",
 		"tags": ["Set", "Squad"],
-		"desc": "4s Team Tempo Surge: full stamina for your squad and your team's next real spike slams x1.35 with hitstop (never touches sets/passes)."
+		"desc": "Slows time to 0.45x for everyone except the closest teammate hitter (moves normal speed, next spike x1.35)."
 	}
 ]
 

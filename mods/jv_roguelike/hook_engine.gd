@@ -94,12 +94,13 @@ func _process(delta: float) -> void:
 			Engine.time_scale = 1.0
 
 	if _minus_tempo_timer > 0.0:
-		_minus_tempo_timer -= delta
+		var real_mt := delta / maxf(Engine.time_scale, 0.05)
+		_minus_tempo_timer -= real_mt
 		if _minus_tempo_timer <= 0.0:
 			_minus_tempo_bot = null
 			_minus_tempo_jumped = false
 		else:
-			_tick_minus_tempo_bot()
+			_tick_minus_tempo_bot(delta)
 
 	if _knuckle_timer > 0.0:
 		_knuckle_timer -= delta
@@ -586,11 +587,14 @@ func _handle_strike(seq: int) -> void:
 		notes.append("BFFs x1.40")
 		chips.append(["BFFs x1.40", Color(0.55, 0.95, 0.60)])
 
-	# Active: Minus Tempo team surge — next real attack from you OR a CPU teammate slams x1.35!
+	# Active: Minus Tempo — chosen hitter's next real attack ends slowmo and slams x1.35!
 	if is_local_team and is_attack and _minus_tempo_timer > 0.0:
 		_minus_tempo_bot = null
 		_minus_tempo_timer = 0.0
 		_minus_tempo_jumped = false
+		if _slowmo_timer > 0.0:
+			_slowmo_timer = 0.0
+			Engine.time_scale = 1.0
 		mult *= 1.35
 		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.10))
 		notes.append("MINUS TEMPO FINISH x1.35!")
@@ -1041,29 +1045,49 @@ func _trigger_minus_tempo(requester: Node = null) -> String:
 	_refresh_team_players()
 	var req := requester if requester != null and is_instance_valid(requester) else local_player
 	var req_side := int(req.get("team_side")) if req != null and req.get("team_side") != null else 1
-	# Never hijack ball.vel away from the AI — activate a 4s Team Tempo Surge instead:
-	# instant stamina for your whole squad + next real attack/spike (yours OR a bot's) slams x1.35!
-	var buffed := 0
+	# Pick the teammate closest to the ball (or closest to the net if no ball).
+	var hitter: Node = req
+	var best_d := INF
+	var ref_pos: Vector3 = (ball_node as Node3D).global_position if ball_node is Node3D and is_instance_valid(ball_node) else Vector3.ZERO
 	for p in _all_players():
-		if not is_instance_valid(p):
+		if not is_instance_valid(p) or not (p is Node3D):
 			continue
 		if int(p.get("team_side")) != req_side:
 			continue
-		p.set("stamina_unlimited", true)
-		p.set("stamina", 100.0)
-		if p == req and not bool(p.get("is_bot")):
-			p.set("jump_charge_cap", maxf(float(p.get("jump_charge_cap")), 1.40))
-		buffed += 1
-	_minus_tempo_bot = null
-	_minus_tempo_timer = 4.0
+		var d: float = (p as Node3D).global_position.distance_to(ref_pos) if ball_node is Node3D else absf((p as Node3D).global_position.z)
+		if d < best_d:
+			best_d = d
+			hitter = p
+	# Slow everyone else down via Engine.time_scale while compensating the closest hitter in real time.
+	Engine.time_scale = 0.45
+	_slowmo_timer = 1.4
+	_minus_tempo_bot = hitter
+	_minus_tempo_timer = 1.4
 	_minus_tempo_jumped = false
-	_log_line("MINUS TEMPO surge active (4.0s, squad=%d) -> next team attack x1.35" % buffed)
-	return "MINUS TEMPO! Next spike x1.35"
+	if hitter != null and is_instance_valid(hitter):
+		hitter.set("stamina_unlimited", true)
+		hitter.set("stamina", 100.0)
+	_log_line("MINUS TEMPO slowmo 0.45x (1.4s) except %s" % [str(hitter.name) if hitter != null else "none"])
+	return "MINUS TEMPO! (%s normal speed)" % [str(hitter.name) if hitter != null else "you"]
 
 
-func _tick_minus_tempo_bot() -> void:
-	# Legacy hook kept as a no-op: Minus Tempo no longer overrides bot velocity or ball trajectory.
-	pass
+func _tick_minus_tempo_bot(delta: float = 0.0) -> void:
+	if _minus_tempo_bot == null or not is_instance_valid(_minus_tempo_bot):
+		return
+	if Engine.time_scale >= 0.99 or delta <= 0.0:
+		return
+	if not (_minus_tempo_bot is CharacterBody3D):
+		return
+	# Compensate horizontal movement so the closest hitter moves at ~1.0x real-time speed
+	# while the rest of the court runs at Engine.time_scale (0.45x).
+	var h := _minus_tempo_bot as CharacterBody3D
+	var extra_scale := (1.0 / maxf(Engine.time_scale, 0.10)) - 1.0
+	var step := Vector3(h.velocity.x, 0.0, h.velocity.z) * (delta * extra_scale)
+	var np := h.global_position + step
+	var side := int(h.get("team_side")) if h.get("team_side") != null else 1
+	np.x = clampf(np.x, -5.8, 5.8)
+	np.z = clampf(np.z, 0.8, 10.5) if side >= 0 else clampf(np.z, -10.5, -0.8)
+	h.global_position = np
 
 
 ## Host-side handler for a remote Steam client's [Q] active request (supports all 9 actives).
