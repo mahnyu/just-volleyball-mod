@@ -369,3 +369,22 @@ static func roll_passives(count: int, owned_ids: Array, luck_bonus: float = 0.0)
 		picked.append(remaining[chosen_idx])
 		remaining.remove_at(chosen_idx)
 	return picked
+
+
+## Roll a Pick-N draft guaranteed to contain 1 active (excluding current_active_id when possible)
+## and (count - 1) passives weighted by luck_bonus.
+static func roll_draft_with_active(count: int, owned_ids: Array, current_active_id: String = "", luck_bonus: float = 0.0) -> Array:
+	var picks: Array = roll_passives(maxi(0, count - 1), owned_ids, luck_bonus)
+	var actives: Array = []
+	for item in ITEMS:
+		if item.get("kind", "passive") == "active" and str(item.get("id", "")) != current_active_id:
+			actives.append(item)
+	if actives.is_empty():
+		for item in ITEMS:
+			if item.get("kind", "passive") == "active":
+				actives.append(item)
+	if not actives.is_empty():
+		var rng := _get_rng()
+		picks.append(actives[rng.randi_range(0, actives.size() - 1)])
+	_shuffle(picks)
+	return picks

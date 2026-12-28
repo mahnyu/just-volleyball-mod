@@ -584,8 +584,8 @@ func _on_round_finished(won: bool) -> void:
 		run_state.best_round = maxi(run_state.best_round, run_state.round_num)
 		run_state.save_meta()
 		_pending_launch_mode = "tournament_3v3"
-		var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-		overlay.show_draft(picks, run_state.tag_counts(), "pick a passive for %s (ft%d)%s" % [_round_name(run_state.round_num).to_lower(), run_state.target_points(), heal_note])
+		var picks: Array = ItemDB.roll_draft_with_active(3, run_state.owned_ids, run_state.active_ability_id)
+		overlay.show_draft(picks, run_state.tag_counts(), "draft 1 of 3 for %s (ft%d)%s" % [_round_name(run_state.round_num).to_lower(), run_state.target_points(), heal_note])
 	else:
 		run_state.hearts = maxi(0, run_state.hearts - 1)
 		if run_state.hearts <= 0:
@@ -610,7 +610,7 @@ func _start_mp_draft_pause(title: String, luck_bonus: float = 0.0) -> void:
 			net_sync.send_banner("draft pause — 20s to pick!", "Rare")
 	else:
 		_mp_draft_timer = 0.0
-	var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids, luck_bonus)
+	var picks: Array = ItemDB.roll_draft_with_active(3, run_state.owned_ids, run_state.active_ability_id, luck_bonus)
 	overlay.show_draft(picks, run_state.tag_counts(), title)
 
 
