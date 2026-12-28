@@ -43,6 +43,10 @@ var _in_active_run := false
 var _set_num := 1
 var _you_sets := 0
 var _opp_sets := 0
+const MP_DRAFT_TIMEOUT := 20.0
+var _mp_waiting_for_peer := false
+var _mp_peer_picked := false
+var _mp_draft_timer := 0.0
 
 const INTEREST_KEYWORDS := [
 	"player", "bot", "team", "ball", "score", "match", "set",
@@ -100,6 +104,23 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_sync_charge_bar(delta)
+	if _mp_draft_timer > 0.0:
+		var real_dt := delta / maxf(Engine.time_scale, 0.05)
+		_mp_draft_timer -= real_dt
+		if _mp_draft_timer <= 0.0:
+			_mp_draft_timer = 0.0
+			if _mp_waiting_for_peer:
+				_mp_waiting_for_peer = false
+				var m := _pending_launch_mode if _pending_launch_mode != "" else "pvp_rounds"
+				_show_toast("Draft timer up — launching next set!")
+				_launch_match_scene(m)
+			elif overlay != null and overlay.visible and _pending_launch_mode == "pvp_rounds":
+				var first_choices: Array = overlay.get("_choices")
+				if first_choices is Array and not first_choices.is_empty():
+					_show_toast("Draft timer up — auto-picking first passive!")
+					var picked: Dictionary = first_choices[0]
+					overlay.hide_draft()
+					_on_item_chosen(picked)
 	var cur := get_tree().current_scene
 	if cur != null:
 		var path := cur.scene_file_path
@@ -532,8 +553,7 @@ func _on_round_finished(won: bool) -> void:
 				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
 			_pending_launch_mode = "pvp_rounds"
-			var picks_w: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-			overlay.show_draft(picks_w, run_state.tag_counts(), "set won (%d-%d) — pick a passive for next set" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			_start_mp_draft_pause("set won (%d-%d) — pick a passive (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		else:
 			run_state.pvp_opp_rounds += 1
 			if run_state.pvp_opp_rounds >= 3:
@@ -542,8 +562,7 @@ func _on_round_finished(won: bool) -> void:
 				_show_toast("Lost the ROUNDS PvP match %d-%d." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
 			_pending_launch_mode = "pvp_rounds"
-			var picks_l: Array = ItemDB.roll_passives(3, run_state.owned_ids)
-			overlay.show_draft(picks_l, run_state.tag_counts(), "set lost (%d-%d) — pick a passive for next set" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			_start_mp_draft_pause("set lost (%d-%d) — pick a passive (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 		return
 
 	if match_won:
@@ -580,6 +599,20 @@ func _on_round_finished(won: bool) -> void:
 			_launch_match_scene("tournament_3v3")
 
 
+func _start_mp_draft_pause(title: String) -> void:
+	var in_steam: bool = (net_sync != null and net_sync.in_steam_lobby())
+	if in_steam:
+		_mp_peer_picked = false
+		_mp_waiting_for_peer = false
+		_mp_draft_timer = MP_DRAFT_TIMEOUT
+		if net_sync.is_host():
+			net_sync.send_banner("draft pause — 20s to pick!", "Rare")
+	else:
+		_mp_draft_timer = 0.0
+	var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids)
+	overlay.show_draft(picks, run_state.tag_counts(), title)
+
+
 func _on_item_chosen(item: Dictionary) -> void:
 	var result: Dictionary = run_state.add_item(item)
 	var msg := "Picked: %s" % item.get("name", "?")
@@ -590,11 +623,18 @@ func _on_item_chosen(item: Dictionary) -> void:
 		vfx.on_style_transform(result["transformed"])
 	run_state.save_meta()
 	_show_toast(msg)
+	var in_steam: bool = (run_state.mode == "pvp_rounds" and net_sync != null and net_sync.in_steam_lobby())
+	if in_steam:
+		net_sync.send_draft_pick(item)
 	if _pending_launch_mode != "":
+		if in_steam and not _mp_peer_picked and _mp_draft_timer > 0.0:
+			_mp_waiting_for_peer = true
+			_show_toast("Waiting for opponent to pick... (%ds left)" % int(ceilf(_mp_draft_timer)))
+			return
+		_mp_waiting_for_peer = false
+		_mp_draft_timer = 0.0
 		var m := _pending_launch_mode
 		_launch_match_scene(m)
-	if run_state.mode == "pvp_rounds" and net_sync != null and net_sync.in_steam_lobby():
-		net_sync.send_draft_pick(item)
 
 
 func _on_steam_match_started() -> void:
@@ -618,7 +658,12 @@ func _on_remote_draft_picked(peer_id: String, item: Dictionary) -> void:
 	var item_id := str(item.get("id", ""))
 	if hook_engine != null and hook_engine.has_method("register_peer_passive") and item.get("kind", "passive") != "active":
 		hook_engine.register_peer_passive(peer_id, item_id)
+	_mp_peer_picked = true
 	_show_toast("[%s] drafted: %s" % [peer_id, str(item.get("name", "?"))])
+	if _mp_waiting_for_peer and _pending_launch_mode != "":
+		_mp_waiting_for_peer = false
+		_mp_draft_timer = 0.0
+		_launch_match_scene(_pending_launch_mode)
 
 
 func _on_remote_banner(label: String, tier: String) -> void:
