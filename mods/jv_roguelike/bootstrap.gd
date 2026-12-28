@@ -2,7 +2,7 @@ extends Node
 ## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
 ## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
 
-const MOD_VERSION := "0.3.9"
+const MOD_VERSION := "0.3.10"
 const DUMP_TXT := "user://jv_inspector_dump.txt"
 const DUMP_JSON := "user://jv_inspector_dump.json"
 
