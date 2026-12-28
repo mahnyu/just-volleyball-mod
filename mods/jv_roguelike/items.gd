@@ -288,6 +288,46 @@ const ITEMS := [
 		"cooldown": 15.0,
 		"tags": ["Set", "Squad"],
 		"desc": "Slows time to 0.45x for everyone except the closest teammate hitter (moves normal speed, next spike x1.35). (15s cd)"
+	},
+	{
+		"id": "quick_feint",
+		"name": "Quick Feint",
+		"kind": "active",
+		"tier": "Common",
+		"category": "Active [Q]",
+		"cooldown": 5.5,
+		"tags": ["Set", "Spike"],
+		"desc": "Arms next attack: softens it into a dead-stop tip drop right over the block. (5.5s cd)"
+	},
+	{
+		"id": "libero_roll",
+		"name": "Libero Roll",
+		"kind": "active",
+		"tier": "Uncommon",
+		"category": "Active [Q]",
+		"cooldown": 7.0,
+		"tags": ["Defense"],
+		"desc": "Dive burst toward the ball's predicted landing on your side + full stamina refill. (7s cd)"
+	},
+	{
+		"id": "sky_ace",
+		"name": "Sky Ace",
+		"kind": "active",
+		"tier": "Rare",
+		"category": "Active [Q]",
+		"cooldown": 10.0,
+		"tags": ["Serve"],
+		"desc": "Arms next real serve hit: sharp curve + 1.35x dive drop (skips toss, capped at 1.25x). (10s cd)"
+	},
+	{
+		"id": "phantom_cross",
+		"name": "Phantom Cross",
+		"kind": "active",
+		"tier": "Secret",
+		"category": "Active [Q]",
+		"cooldown": 12.5,
+		"tags": ["Spike", "Set"],
+		"desc": "Arms next attack: snaps curve hard the opposite way after 0.25s + x1.25 power. (12.5s cd)"
 	}
 ]
 

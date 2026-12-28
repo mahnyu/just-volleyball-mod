@@ -37,6 +37,8 @@ var _fever_base_cross := 0
 var _win_streak := 0
 var _adrenaline_timer := 0.0
 var _last_hitter_was_me := false
+var _phantom_timer := 0.0
+var _phantom_curve := 0.0
 var _round_lock := false
 var _scan_timer := 0.0
 var _default_dive_g := 1.0
@@ -121,6 +123,12 @@ func _process(delta: float) -> void:
 
 	if _adrenaline_timer > 0.0:
 		_adrenaline_timer -= delta
+
+	if _phantom_timer > 0.0:
+		_phantom_timer -= delta
+		if _phantom_timer <= 0.0 and ball_node != null and is_instance_valid(ball_node):
+			ball_node.set("curve", _phantom_curve)
+			_phantom_curve = 0.0
 
 	if run_state != null and main_node != null and run_state.active_charge < 100.0:
 		if run_state.mode == "training":
@@ -235,6 +243,8 @@ func _reset_match_state() -> void:
 	_win_streak = 0
 	_adrenaline_timer = 0.0
 	_last_hitter_was_me = false
+	_phantom_timer = 0.0
+	_phantom_curve = 0.0
 	_active_armed = ""
 	_active_timer = 0.0
 	_second_wind_active = false
@@ -726,6 +736,53 @@ func _handle_strike(seq: int) -> void:
 		fx_label = "KNUCKLE CHAOS!"
 		fx_color = Color(0.85, 0.20, 1.0)
 		fx_strength = 1.1
+	elif armed_for_hitter == "quick_feint" and is_attack:
+		if is_me:
+			_active_armed = ""
+		else:
+			_peer_armed.erase(hitter_key)
+		vel = Vector3(vel.x * 0.42, maxf(vel.y, 2.2), vel.z * 0.42)
+		vel_dirty = true
+		ball_node.set("tip_drop", true)
+		ball_node.set("dive_g", _default_dive_g * 1.45)
+		active_applied = true
+		notes.append("QUICK FEINT!")
+		state = "meteor"
+		fx_label = "FEINT!"
+		fx_color = Color(0.55, 0.95, 0.65)
+		fx_strength = 0.85
+	elif armed_for_hitter == "sky_ace" and is_serve_hit:
+		if is_me:
+			_active_armed = ""
+		else:
+			_peer_armed.erase(hitter_key)
+		mult *= 1.20
+		var sdir := -1.0 if vel.x >= 0.0 else 1.0
+		ball_node.set("curve", sdir * 4.2)
+		ball_node.set("dive_g", _default_dive_g * 1.35)
+		active_applied = true
+		notes.append("SKY ACE!")
+		state = "curve"
+		fx_label = "SKY ACE!"
+		fx_color = Color(0.35, 0.85, 1.0)
+		fx_strength = 1.15
+	elif armed_for_hitter == "phantom_cross" and is_attack:
+		if is_me:
+			_active_armed = ""
+		else:
+			_peer_armed.erase(hitter_key)
+		mult *= 1.25
+		var pdir := -1.0 if vel.x >= 0.0 else 1.0
+		ball_node.set("curve", pdir * 2.4)
+		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.08))
+		_phantom_timer = 0.25
+		_phantom_curve = -pdir * 4.5
+		active_applied = true
+		notes.append("PHANTOM CROSS!")
+		state = "curve"
+		fx_label = "PHANTOM CROSS!"
+		fx_color = Color(0.95, 0.35, 0.85)
+		fx_strength = 1.25
 	elif armed_for_hitter == "tractor_pull":
 		# Touch-triggered rescue set: redirects the touched ball strictly inbounds to front-center.
 		if is_me:
@@ -1079,6 +1136,43 @@ func _execute_active(ability: String, actor: Node, is_local: bool) -> String:
 			return "KNUCKLE CHAOS armed for next hit!"
 		"turbo_tempo":
 			return _trigger_minus_tempo(actor)
+		"quick_feint":
+			if is_local:
+				_active_armed = "quick_feint"
+			elif akey != "":
+				_peer_armed[akey] = "quick_feint"
+			return "QUICK FEINT armed for next attack!"
+		"sky_ace":
+			if is_local:
+				_active_armed = "sky_ace"
+			elif akey != "":
+				_peer_armed[akey] = "sky_ace"
+			return "SKY ACE armed for next serve!"
+		"phantom_cross":
+			if is_local:
+				_active_armed = "phantom_cross"
+			elif akey != "":
+				_peer_armed[akey] = "phantom_cross"
+			return "PHANTOM CROSS armed for next attack!"
+		"libero_roll":
+			if actor is CharacterBody3D and is_instance_valid(actor):
+				var lr := actor as CharacterBody3D
+				lr.set("stamina", 100.0)
+				if ball_node is Node3D and is_instance_valid(ball_node):
+					var dest: Vector3 = (ball_node as Node3D).global_position
+					var pred_valid = ball_node.get("predicted_landing_valid")
+					var pred = ball_node.get("predicted_landing")
+					if pred_valid == true and pred is Vector3:
+						dest = pred
+					var cx := clampf(dest.x, -5.8, 5.8)
+					var cz := clampf(dest.z, 0.8, 10.5) if aside >= 0 else clampf(dest.z, -10.5, -0.8)
+					var to_d := Vector3(cx - lr.global_position.x, 0.0, cz - lr.global_position.z)
+					if to_d.length() > 0.2:
+						var burst := to_d.normalized() * clampf(to_d.length() * 3.0, 6.0, 14.0)
+						lr.velocity.x = burst.x
+						lr.velocity.z = burst.z
+				return "LIBERO ROLL!"
+			return "WAIT: LIBERO ROLL (no player)"
 		"brick_wall":
 			_repulse_armed = true
 			_repulse_side = aside

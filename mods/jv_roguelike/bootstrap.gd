@@ -47,6 +47,7 @@ const MP_DRAFT_TIMEOUT := 20.0
 var _mp_waiting_for_peer := false
 var _mp_peer_picked := false
 var _mp_draft_timer := 0.0
+var _losses_since_active_offer := 0
 
 const INTEREST_KEYWORDS := [
 	"player", "bot", "team", "ball", "score", "match", "set",
@@ -318,6 +319,7 @@ func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 		return "No run state"
 	if reset_progress:
 		run_state.reset_run()
+		_losses_since_active_offer = 0
 	run_state.mode = mode_id
 	_in_active_run = true
 
@@ -556,6 +558,7 @@ func _on_round_finished(won: bool) -> void:
 			_start_mp_draft_pause("set won (%d-%d) — pick a passive (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], 0.0)
 		else:
 			run_state.pvp_opp_rounds += 1
+			_losses_since_active_offer += 1
 			if run_state.pvp_opp_rounds >= 3:
 				_in_active_run = false
 				vfx.banner("ROUNDS DEFEAT (%d-%d)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Secret")
@@ -584,10 +587,17 @@ func _on_round_finished(won: bool) -> void:
 		run_state.best_round = maxi(run_state.best_round, run_state.round_num)
 		run_state.save_meta()
 		_pending_launch_mode = "tournament_3v3"
-		var picks: Array = ItemDB.roll_draft_with_active(3, run_state.owned_ids, run_state.active_ability_id)
+		var include_active := (_losses_since_active_offer >= 3)
+		var picks: Array
+		if include_active:
+			_losses_since_active_offer = 0
+			picks = ItemDB.roll_draft_with_active(3, run_state.owned_ids, run_state.active_ability_id)
+		else:
+			picks = ItemDB.roll_passives(3, run_state.owned_ids)
 		overlay.show_draft(picks, run_state.tag_counts(), "draft 1 of 3 for %s (ft%d)%s" % [_round_name(run_state.round_num).to_lower(), run_state.target_points(), heal_note])
 	else:
 		run_state.hearts = maxi(0, run_state.hearts - 1)
+		_losses_since_active_offer += 1
 		if run_state.hearts <= 0:
 			_in_active_run = false
 			vfx.banner("RUN OVER AT %s" % _round_name(run_state.round_num), "Secret")
@@ -610,7 +620,14 @@ func _start_mp_draft_pause(title: String, luck_bonus: float = 0.0) -> void:
 			net_sync.send_banner("draft pause — 20s to pick!", "Rare")
 	else:
 		_mp_draft_timer = 0.0
-	var picks: Array = ItemDB.roll_draft_with_active(3, run_state.owned_ids, run_state.active_ability_id, luck_bonus)
+	var include_active := (_losses_since_active_offer >= 3)
+	var picks: Array
+	if include_active:
+		_losses_since_active_offer = 0
+		picks = ItemDB.roll_draft_with_active(3, run_state.owned_ids, run_state.active_ability_id, luck_bonus)
+		title = "active unlocked! · " + title
+	else:
+		picks = ItemDB.roll_passives(3, run_state.owned_ids, luck_bonus)
 	overlay.show_draft(picks, run_state.tag_counts(), title)
 
 
