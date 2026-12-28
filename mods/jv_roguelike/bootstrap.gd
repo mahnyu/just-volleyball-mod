@@ -553,7 +553,7 @@ func _on_round_finished(won: bool) -> void:
 				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
 			_pending_launch_mode = "pvp_rounds"
-			_start_mp_draft_pause("set won (%d-%d) — pick a passive (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			_start_mp_draft_pause("set won (%d-%d) — pick a passive (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], 0.0)
 		else:
 			run_state.pvp_opp_rounds += 1
 			if run_state.pvp_opp_rounds >= 3:
@@ -562,7 +562,8 @@ func _on_round_finished(won: bool) -> void:
 				_show_toast("Lost the ROUNDS PvP match %d-%d." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
 				return
 			_pending_launch_mode = "pvp_rounds"
-			_start_mp_draft_pause("set lost (%d-%d) — pick a passive (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
+			# Small catch-up rarity buff for the set loser.
+			_start_mp_draft_pause("set lost (%d-%d) — catch-up luck + (20s)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], 0.35)
 		return
 
 	if match_won:
@@ -599,7 +600,7 @@ func _on_round_finished(won: bool) -> void:
 			_launch_match_scene("tournament_3v3")
 
 
-func _start_mp_draft_pause(title: String) -> void:
+func _start_mp_draft_pause(title: String, luck_bonus: float = 0.0) -> void:
 	var in_steam: bool = (net_sync != null and net_sync.in_steam_lobby())
 	if in_steam:
 		_mp_peer_picked = false
@@ -609,7 +610,7 @@ func _start_mp_draft_pause(title: String) -> void:
 			net_sync.send_banner("draft pause — 20s to pick!", "Rare")
 	else:
 		_mp_draft_timer = 0.0
-	var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids)
+	var picks: Array = ItemDB.roll_passives(3, run_state.owned_ids, luck_bonus)
 	overlay.show_draft(picks, run_state.tag_counts(), title)
 
 

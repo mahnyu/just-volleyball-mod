@@ -102,6 +102,102 @@ const ITEMS := [
 		"tags": ["Defense", "Spike"],
 		"desc": "A 1st-touch dig charges your team's next attack for x1.30 power + hitstop."
 	},
+	{
+		"id": "quick_draw",
+		"name": "Quick Draw",
+		"tier": "Rare",
+		"category": "Tempo",
+		"tags": ["Set", "Spike"],
+		"desc": "Your [Q] active ability recharges 25% faster."
+	},
+	{
+		"id": "ace_hunter",
+		"name": "Ace Hunter",
+		"tier": "Rare",
+		"category": "Serve",
+		"tags": ["Serve", "Spike"],
+		"desc": "Real serves gain +20% power and 1.25x drop gravity (never touches your toss)."
+	},
+	{
+		"id": "paint_corner",
+		"name": "Paint the Line",
+		"tier": "Uncommon",
+		"category": "Control",
+		"tags": ["Spike", "Serve"],
+		"desc": "Real attacks & serves gain sharp late tail-drop so shots dip inside the baseline."
+	},
+	{
+		"id": "iron_hands",
+		"name": "Iron Hands",
+		"tier": "Common",
+		"category": "Defense",
+		"tags": ["Block", "Defense"],
+		"desc": "1st-touch digs grant +12% bonus [Q] charge."
+	},
+	{
+		"id": "adrenaline",
+		"name": "Adrenaline",
+		"tier": "Rare",
+		"category": "Momentum",
+		"tags": ["Jump", "Squad"],
+		"desc": "Every point you score grants +12% [Q] charge & 3.5s unlimited team stamina."
+	},
+	{
+		"id": "glass_cannon",
+		"name": "Glass Cannon",
+		"tier": "Legendary",
+		"category": "Risk/Reward",
+		"tags": ["Spike"],
+		"desc": "Attacks hit +28% harder while you're tied or ahead (win fast, press the lead)."
+	},
+	{
+		"id": "underdog",
+		"name": "Underdog",
+		"tier": "Legendary",
+		"category": "Comeback",
+		"tags": ["Defense", "Squad"],
+		"desc": "While trailing by 2+ points: attacks hit +28% harder and [Q] recharges 30% faster."
+	},
+	{
+		"id": "sky_hook",
+		"name": "Sky Hook",
+		"tier": "Uncommon",
+		"category": "Aerial",
+		"tags": ["Jump", "Set"],
+		"desc": "Airborne attacks gain +16% power and extra hitstop."
+	},
+	{
+		"id": "whiplash",
+		"name": "Whiplash",
+		"tier": "Legendary",
+		"category": "Control",
+		"tags": ["Spike", "Serve"],
+		"desc": "Attacks & serves whip hard (±3.8 curve) opposite their horizontal direction."
+	},
+	{
+		"id": "first_blood",
+		"name": "First Blood",
+		"tier": "Common",
+		"category": "Clutch",
+		"tags": ["Serve", "Spike"],
+		"desc": "On 0-0 opening point or match point, your attacks & serves hit +25% harder."
+	},
+	{
+		"id": "tempo_lock",
+		"name": "Tempo Lock",
+		"tier": "Secret",
+		"category": "Synergy",
+		"tags": ["Set", "Squad"],
+		"desc": "Teammate spikes right after your touch hit +22% harder with hitstop."
+	},
+	{
+		"id": "momentum_engine",
+		"name": "Momentum Engine",
+		"tier": "Godly",
+		"category": "Streak",
+		"tags": ["Jump", "Spike"],
+		"desc": "Each consecutive point won stacks +10% attack power (up to +30%), resets on loss."
+	},
 	# --- 9 Distinct, High-Impact Active Abilities [Q] ---
 	{
 		"id": "railgun",
@@ -233,7 +329,19 @@ static func roll_choices(count: int, owned_ids: Array) -> Array:
 	return pool.slice(0, mini(count, pool.size()))
 
 
-static func roll_passives(count: int, owned_ids: Array) -> Array:
+static func tier_weight(tier: String, luck_bonus: float = 0.0) -> float:
+	var luck := clampf(luck_bonus, 0.0, 1.0)
+	match tier:
+		"Common": return 1.00 * maxf(0.40, 1.0 - luck * 0.8)
+		"Uncommon": return 0.90 * (1.0 + luck * 0.25)
+		"Rare": return 0.65 * (1.0 + luck * 1.2)
+		"Legendary": return 0.35 * (1.0 + luck * 2.0)
+		"Secret": return 0.22 * (1.0 + luck * 2.2)
+		"Godly": return 0.15 * (1.0 + luck * 2.5)
+	return 0.5
+
+
+static func roll_passives(count: int, owned_ids: Array, luck_bonus: float = 0.0) -> Array:
 	var pool: Array = []
 	for item in ITEMS:
 		if item.get("kind", "passive") != "active" and not owned_ids.has(item["id"]):
@@ -242,5 +350,22 @@ static func roll_passives(count: int, owned_ids: Array) -> Array:
 		for item in ITEMS:
 			if item.get("kind", "passive") != "active" and not pool.has(item):
 				pool.append(item)
-	_shuffle(pool)
-	return pool.slice(0, mini(count, pool.size()))
+	# Weighted pick without replacement so luck_bonus genuinely lifts rarity odds for losers.
+	var rng := _get_rng()
+	var remaining := pool.duplicate()
+	var picked: Array = []
+	while picked.size() < count and not remaining.is_empty():
+		var total_w := 0.0
+		for it in remaining:
+			total_w += tier_weight(str(it.get("tier", "Common")), luck_bonus)
+		var r := rng.randf() * total_w
+		var acc := 0.0
+		var chosen_idx := remaining.size() - 1
+		for i in range(remaining.size()):
+			acc += tier_weight(str(remaining[i].get("tier", "Common")), luck_bonus)
+			if r <= acc:
+				chosen_idx = i
+				break
+		picked.append(remaining[chosen_idx])
+		remaining.remove_at(chosen_idx)
+	return picked

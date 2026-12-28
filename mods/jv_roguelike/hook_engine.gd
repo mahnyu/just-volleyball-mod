@@ -34,6 +34,9 @@ var _active_armed := ""
 var _active_timer := 0.0
 var _rally_fever_on := false
 var _fever_base_cross := 0
+var _win_streak := 0
+var _adrenaline_timer := 0.0
+var _last_hitter_was_me := false
 var _round_lock := false
 var _scan_timer := 0.0
 var _default_dive_g := 1.0
@@ -116,12 +119,20 @@ func _process(delta: float) -> void:
 		if _active_timer <= 0.0:
 			_on_active_expired()
 
+	if _adrenaline_timer > 0.0:
+		_adrenaline_timer -= delta
+
 	if run_state != null and main_node != null and run_state.active_charge < 100.0:
 		if run_state.mode == "training":
 			run_state.active_charge = minf(100.0, run_state.active_charge + delta * 125.0)
 		else:
 			var real_cd := delta / maxf(Engine.time_scale, 0.05)
-			run_state.add_charge((100.0 / run_state.active_cooldown()) * real_cd)
+			var cd_mult := 1.0
+			if run_state.has_item("quick_draw"):
+				cd_mult *= 1.25
+			if run_state.has_item("underdog") and _last_you >= 0 and _last_opp >= 0 and (_last_opp - _last_you) >= 2:
+				cd_mult *= 1.30
+			run_state.add_charge((100.0 / run_state.active_cooldown()) * cd_mult * real_cd)
 
 	if main_node == null or not is_instance_valid(main_node):
 		return
@@ -221,6 +232,9 @@ func _reset_match_state() -> void:
 	_powered_strength = 0.0
 	_rally_fever_on = false
 	_fever_base_cross = 0
+	_win_streak = 0
+	_adrenaline_timer = 0.0
+	_last_hitter_was_me = false
 	_active_armed = ""
 	_active_timer = 0.0
 	_second_wind_active = false
@@ -322,7 +336,7 @@ func _tick_passives(_delta: float) -> void:
 		var is_me: bool = (p == local_player)
 
 		# Stamina & jump cap buffs (never raise jump_charge_cap on bots — breaks stock AI timing)
-		if _rally_fever_on or (has_bffs and is_bot) or _second_wind_active:
+		if _rally_fever_on or (has_bffs and is_bot) or _second_wind_active or _adrenaline_timer > 0.0:
 			p.set("stamina_unlimited", true)
 			p.set("stamina", 100.0)
 			if not is_bot:
@@ -590,6 +604,67 @@ func _handle_strike(seq: int) -> void:
 		mult *= 1.40
 		notes.append("BFFs x1.40")
 		chips.append(["BFFs x1.40", Color(0.55, 0.95, 0.60)])
+
+	# Item: Iron Hands (+12% [Q] charge on 1st-touch dig)
+	if is_local_team and touches == 1 and dig_w > 0.1 and _has_passive_for(hitter, "iron_hands"):
+		run_state.add_charge(12.0)
+		chips.append(["IRON HANDS +12%", Color(0.45, 0.90, 1.0)])
+
+	# Item: Ace Hunter (real serves gain +20% power & 1.25x dive_g; capped by 1.25x serve limit)
+	if is_serve_hit and _has_passive_for(hitter, "ace_hunter"):
+		mult *= 1.20
+		ball_node.set("dive_g", _default_dive_g * 1.25)
+		notes.append("ACE HUNTER")
+		chips.append(["ACE HUNTER", Color(1.0, 0.85, 0.25)])
+
+	# Item: Paint the Line (subtle late tail-drop on attacks/serves)
+	if is_attack and _has_passive_for(hitter, "paint_corner"):
+		ball_node.set("tip_drop", true)
+		notes.append("PAINT THE LINE")
+
+	# Item: Glass Cannon (+28% attack while tied or ahead)
+	if is_local_team and is_attack and run_state.has_item("glass_cannon") and _last_you >= 0 and _last_opp >= 0 and _last_you >= _last_opp:
+		mult *= 1.28
+		chips.append(["GLASS CANNON x1.28", Color(1.0, 0.35, 0.35)])
+
+	# Item: Underdog (+28% attack while trailing by 2+)
+	if is_local_team and is_attack and run_state.has_item("underdog") and _last_you >= 0 and _last_opp >= 0 and (_last_opp - _last_you) >= 2:
+		mult *= 1.28
+		chips.append(["UNDERDOG x1.28", Color(0.45, 0.95, 0.65)])
+
+	# Item: Sky Hook (+16% airborne attack + hitstop)
+	if is_me and is_attack and run_state.has_item("sky_hook") and hitter is CharacterBody3D and not (hitter as CharacterBody3D).is_on_floor():
+		mult *= 1.16
+		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.05))
+		chips.append(["SKY HOOK x1.16", Color(0.45, 0.85, 1.0)])
+
+	# Item: Whiplash (sharp opposite curve on attacks/serves)
+	if is_attack and _has_passive_for(hitter, "whiplash"):
+		var wdir := -1.0 if vel.x >= 0.0 else 1.0
+		ball_node.set("curve", wdir * 3.8)
+		notes.append("WHIPLASH")
+
+	# Item: First Blood (+25% on 0-0 opening point or match point)
+	var tgt_pts: int = run_state.target_points()
+	var is_first_or_mp: bool = (_last_you == 0 and _last_opp == 0) or (_last_you >= tgt_pts - 1) or (_last_opp >= tgt_pts - 1)
+	if is_local_team and is_attack and run_state.has_item("first_blood") and is_first_or_mp:
+		mult *= 1.25
+		chips.append(["FIRST BLOOD x1.25", Color(1.0, 0.50, 0.30)])
+
+	# Item: Tempo Lock (teammate spike right after your touch hits +22%)
+	if is_local_team and is_bot and is_attack and _last_hitter_was_me and run_state.has_item("tempo_lock"):
+		mult *= 1.22
+		ball_node.set("hitstop_left", maxf(float(ball_node.get("hitstop_left")), 0.07))
+		chips.append(["TEMPO LOCK x1.22", Color(0.95, 0.72, 1.0)])
+
+	# Item: Momentum Engine (+10% per consecutive point won, up to +30%)
+	if is_local_team and is_attack and _win_streak > 0 and run_state.has_item("momentum_engine"):
+		var m_stacks := mini(_win_streak, 3)
+		var m_mult := 1.0 + 0.10 * float(m_stacks)
+		mult *= m_mult
+		chips.append(["MOMENTUM x%.2f" % m_mult, Color(1.0, 0.78, 0.18)])
+
+	_last_hitter_was_me = is_me
 
 	# Active: Minus Tempo — chosen hitter's next real attack ends slowmo and slams x1.35!
 	if is_local_team and is_attack and _minus_tempo_timer > 0.0:
@@ -1190,8 +1265,13 @@ func _poll_scores() -> void:
 				_fever_base_cross = int(ball_node.get("cross_seq"))
 			if you > prev_you and run_state != null:
 				run_state.add_charge(15.0)
+				_win_streak = mini(_win_streak + 1, 3)
+				if run_state.has_item("adrenaline"):
+					run_state.add_charge(12.0)
+					_adrenaline_timer = 3.5
 				_second_wind_active = false
 			elif opp > prev_opp and run_state != null:
+				_win_streak = 0
 				_second_wind_active = run_state.has_item("second_wind")
 			if you == 0 and opp == 0:
 				_round_lock = false
