@@ -2,7 +2,7 @@ extends Node
 ## Just Volleyball Roguelike (JVRLMod) - V1 Runtime Inspector & Scaffold
 ## Loaded via Godot override.cfg autoload without modifying volleyball.pck.
 
-const MOD_VERSION := "0.3.7"
+const MOD_VERSION := "0.3.8"
 const DUMP_TXT := "user://jv_inspector_dump.txt"
 const DUMP_JSON := "user://jv_inspector_dump.json"
 
@@ -313,7 +313,7 @@ func _build_launcher() -> void:
 
 ## Start the actual gamemode loop:
 ## - tournament_3v3: random Active -> starting passive draft -> R1 (QF FT5) -> win drafts a passive -> Semi (FT5) -> Final (FT7); loss costs a heart, no draft
-## - pvp_rounds: random Active -> starting passive draft -> BO5 (first to 3 sets, 5 sets max, FT5 pts/set) -> Pick 3 passive after each set
+## - pvp_rounds: random Active -> starting passive draft -> first to 5 sets (FT5 pts/set, win by 2) -> Pick 3 after each set
 func start_gamemode(mode_id: String, reset_progress: bool = true) -> String:
 	if run_state == null:
 		return "No run state"
@@ -404,7 +404,7 @@ func _launch_match_scene(mode_id: String) -> String:
 	var is_pvp := (mode_id == "pvp_rounds")
 	var in_steam: bool = (is_pvp and net_sync != null and net_sync.in_steam_lobby())
 	var pts: int = run_state.target_points()
-	var sets_needed: int = 1 if is_training else (3 if is_pvp else _sets_to_win_for_round(run_state.round_num))
+	var sets_needed: int = 1 if is_training else (5 if is_pvp else _sets_to_win_for_round(run_state.round_num))
 
 	# Only set mode/format rules (3v3, target points, sets to win); preserve all of the
 	# user's own GameConfig/Net settings (difficulty, intro, camera, assists, audio, etc.).
@@ -557,7 +557,7 @@ func _on_round_finished(won: bool) -> void:
 	if run_state.mode == "pvp_rounds":
 		if match_won:
 			run_state.pvp_you_rounds += 1
-			if run_state.pvp_you_rounds >= 3:
+			if run_state.pvp_you_rounds >= 5:
 				_in_active_run = false
 				vfx.banner("rounds victory (%d-%d)!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Godly")
 				_show_toast("You won the ROUNDS PvP match %d-%d!" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
@@ -567,7 +567,7 @@ func _on_round_finished(won: bool) -> void:
 		else:
 			run_state.pvp_opp_rounds += 1
 			_losses_since_active_offer += 1
-			if run_state.pvp_opp_rounds >= 3:
+			if run_state.pvp_opp_rounds >= 5:
 				_in_active_run = false
 				vfx.banner("ROUNDS DEFEAT (%d-%d)" % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds], "Secret")
 				_show_toast("Lost the ROUNDS PvP match %d-%d." % [run_state.pvp_you_rounds, run_state.pvp_opp_rounds])
