@@ -49,6 +49,13 @@ func _ensure_net() -> void:
 		if r != _last_role:
 			_last_role = r
 			print("[JVRL][NetSync] attached to /root/Net role=%s" % r)
+			var team_props: Array = []
+			for prop in net_node.get_property_list():
+				var pn := str(prop.get("name", ""))
+				if pn.contains("team") or pn.contains("side") or pn.contains("slot") or pn.contains("roster") or pn.contains("member"):
+					team_props.append(pn)
+			if not team_props.is_empty():
+				print("[JVRL][NetSync] Net team/slot props: %s" % str(team_props))
 
 
 func _on_match_started(_arg = null) -> void:

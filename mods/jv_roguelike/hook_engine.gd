@@ -229,6 +229,15 @@ func _ensure_attached() -> void:
 		if ball_node.has_signal("net_hit") and not ball_node.is_connected("net_hit", _on_ball_net_hit):
 			ball_node.connect("net_hit", _on_ball_net_hit)
 		emit_signal("status_event", "Hooked %s (team=%d, ball=ok)" % [str(main_node.get_path()), _team_players.size()])
+		if run_state != null and run_state.mode == "pvp_rounds" and net_sync != null and net_sync.in_steam_lobby():
+			var side_humans := {}
+			for p in _all_players():
+				if is_instance_valid(p) and not bool(p.get("is_bot")):
+					var s := int(p.get("team_side"))
+					side_humans[s] = int(side_humans.get(s, 0)) + 1
+			for s in side_humans.keys():
+				if int(side_humans[s]) >= 2:
+					emit_signal("status_event", "WARNING: %d players are on the same team (side %d) — swap teams in the lobby!" % [int(side_humans[s]), int(s)])
 
 
 ## Clear per-match transient state so nothing leaks across round / match scene changes
